@@ -74,3 +74,56 @@ describe.skipIf(!disponible)('ouverture de l’arène', () => {
     })
   })
 })
+
+/** Un achat comme PostgREST le ferait, arène ouverte, avec une date d'ouverture de la Gen 2 donnée. */
+const acheter = async (c, ouvertureGen2, slug) => {
+  await c.query('begin')
+  try {
+    await c.query("update public.arena_opening set opens_at = '2000-01-01'")
+    await c.query('update public.gen2_opening set opens_at = $1', [ouvertureGen2])
+    await c.query('set local role authenticated')
+    await c.query(`set local request.jwt.claims = '{"sub":"${JOUEUR}","role":"authenticated"}'`)
+    return (await c.query('select public.arena_buy($1)', [slug])).rows
+  } finally {
+    await c.query('rollback')
+  }
+}
+
+/**
+ * Les articles Gen 2 sont en base dès le merge, avant le 1er février 2027. Le front les cache ;
+ * la base doit en refuser l'achat, sans quoi un appel direct à l'API les vendait.
+ */
+describe.skipIf(!disponible)('ouverture de la Gen 2', () => {
+  it('refuse un article Gen 2 avant la date, arène ouverte', async () => {
+    await withDb(async (c) => {
+      await expect(acheter(c, '2999-01-01', 'gen2-c')).rejects.toThrow(/Gen 2 arrive le 1er février/)
+    })
+  })
+
+  it('laisse la Gen 1 en vente avant la date', async () => {
+    await withDb(async (c) => {
+      // Sans pokédollars, le refus vient du solde : le verrou de la Gen 2 ne l'a pas arrêté.
+      await expect(acheter(c, '2999-01-01', 'gen1-c')).rejects.toThrow(/il manque/)
+    })
+  })
+
+  it('laisse passer la Gen 2 une fois la date atteinte', async () => {
+    await withDb(async (c) => {
+      await expect(acheter(c, '2000-01-01', 'gen2-c')).rejects.toThrow(/il manque/)
+    })
+  })
+
+  it('ouvre le 1er février 2027 à minuit, heure de Paris, et ne se lit pas par un joueur', async () => {
+    await withDb(async (c) => {
+      const { rows } = await c.query("select pg_get_functiondef('public.arena_assert_gen2_open()'::regprocedure) as def")
+      expect(rows[0].def).toContain("'2027-02-01 00:00:00 Europe/Paris'")
+      await c.query('begin')
+      try {
+        await c.query('set local role authenticated')
+        await expect(c.query('select * from public.gen2_opening')).rejects.toThrow(/permission denied/)
+      } finally {
+        await c.query('rollback')
+      }
+    })
+  })
+})

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { fnv1a, drawFrom, drawInTier, WEIGHTS, SHINY_ODDS } from './draw.js'
 import { entryKey } from './entry.js'
-import { DEX, POOL, SPECIES, NOT_DRAWABLE } from './species.js'
+import { DEX, POOL, POOL_GEN2, SPECIES, NOT_DRAWABLE } from './species.js'
 import golden from './draw.golden.json' with { type: 'json' }
 
 // Cinq hachages 32 bits rendus en hexadécimal — on utilise tous les bits de sortie.
@@ -152,5 +152,23 @@ describe('drawInTier', () => {
 
   it('refuse un palier inconnu plutôt que de rendre une espèce indéfinie', () => {
     expect(() => drawInTier('x', 'z')).toThrow(/palier inconnu/)
+  })
+})
+
+describe('drawFrom selon la date de la carte', () => {
+  const gens = (date) => new Set(Array.from({ length: 3000 }, (_, i) => DEX[drawFrom(`k${i}`, date).species].gen))
+
+  it('ne tire que la Gen 1 sans date ou avant le 1er février 2027', () => {
+    for (const date of [null, '2026-12-01', '2027-01-31']) expect([...gens(date)], String(date)).toEqual([1])
+  })
+
+  it('tire aussi la Gen 2 à partir du 1er février 2027, Léviator toujours exclu', () => {
+    expect(gens('2027-02-01')).toEqual(new Set([1, 2]))
+    expect(Object.values(POOL_GEN2).flat()).not.toContain(130)
+    expect(Object.values(POOL_GEN2).flat()).toHaveLength(250)
+  })
+
+  it('garde les tirages d’avant la date identiques à ceux sans date', () => {
+    for (let i = 0; i < 200; i++) expect(drawFrom(`k${i}`, '2027-01-31')).toEqual(drawFrom(`k${i}`))
   })
 })

@@ -613,19 +613,10 @@ describe('l’annonce de l’arène', () => {
     }
   })
 
-  /**
-   * La Gen 2 ne se tire jamais au travail : elle s'achète, et la boutique est derrière la même
-   * date. Son étagère n'a donc rien à annoncer avant le 1er décembre.
-   */
   it('ferme la seconde étagère de la collection', async () => {
     window.history.replaceState({}, '', '/?demo&teaser')
     const w = await mountApp()
     expect(w.find('.gen-tabs').exists()).toBe(false)
-  })
-
-  it('la rouvre dès que l’arène est ouverte', async () => {
-    const w = await mountApp()
-    expect(w.find('.gen-tabs').exists()).toBe(true)
   })
 
   // Le profil existait avant l'arène et n'en dépend pas : il reste ouvert.
@@ -634,6 +625,45 @@ describe('l’annonce de l’arène', () => {
     const w = await mountApp()
     await aller(w, 'Ma fiche')
     expect(w.find('.teaser').exists()).toBe(false)
+  })
+})
+
+/**
+ * La Gen 2 arrive le 1er février 2027 à minuit, heure de Paris : étagère et articles de boutique
+ * restent cachés avant, même arène ouverte. Ces articles sont en base dès le merge.
+ */
+describe('ouverture de la Gen 2', () => {
+  afterEach(() => vi.useRealTimers())
+  const le = (iso) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(iso))
+  }
+  const articlesGen2 = async (w) => {
+    await aller(w, 'Boutique')
+    await flushPromises()
+    return w.findAll('.shop-list > div').filter((d) => d.text().includes('Gen 2')).length
+  }
+
+  it('cache l’étagère et les articles Gen 2 la veille, à 23 h 30 à Paris', async () => {
+    le('2027-01-31T22:30:00Z')
+    const w = await mountApp()
+    expect(w.find('.gen-tabs').exists()).toBe(false)
+    expect(await articlesGen2(w)).toBe(0)
+  })
+
+  it('les montre le 1er février à 0 h 30 à Paris', async () => {
+    le('2027-01-31T23:30:00Z')
+    const w = await mountApp()
+    expect(w.find('.gen-tabs').text()).toContain('Génération 2')
+    expect(await articlesGen2(w)).toBeGreaterThan(0)
+  })
+
+  it('`?demo&gen2` les montre avant la date', async () => {
+    le('2026-12-10T12:00:00Z')
+    window.history.replaceState({}, '', '/?demo&arene&gen2')
+    const w = await mountApp()
+    expect(w.find('.gen-tabs').text()).toContain('Génération 2')
+    expect(await articlesGen2(w)).toBeGreaterThan(0)
   })
 })
 

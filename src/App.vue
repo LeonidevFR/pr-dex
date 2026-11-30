@@ -30,6 +30,7 @@ import { createRouter } from './composables/useRoute.js'
 import { messageDErreur } from './lib/erreurs.js'
 import { parisDay } from '../shared/battle.js'
 import { arenaIsOpen, FIRST_SEASON } from '../shared/arena-economy.js'
+import { gen2Open } from '../shared/gen2.js'
 import { useKeyboardNav } from './composables/useKeyboardNav.js'
 import { useTheme } from './composables/useTheme.js'
 import { useSlackInvite } from './composables/useSlackInvite.js'
@@ -92,6 +93,8 @@ const demoNoel = isDemo && params.has('noel')
  */
 const teaserForce = new URLSearchParams(location.search).has('teaser')
 const areneForce = new URLSearchParams(location.search).has('arene')
+// `?demo&gen2` montre la Gen 2 avant le 1er février : étagère, succès de Johto et, avec `&arene`, ses articles.
+const gen2Force = isDemo && params.has('gen2')
 // Tant qu'on ne sait pas s'il faut se connecter, on n'affiche pas l'accueil : la démo ou une
 // session déjà ouverte le faisaient clignoter au rechargement, avant la planche.
 const restoring = computed(() => !connectError.value && (isDemo || !ready.value || !!session.value))
@@ -234,15 +237,17 @@ const teamShelf = computed(() => (team.cards.value.length
 const arenaBusy = ref(false)
 const arenaPreselect = ref(null)
 /**
- * L'étagère regardée. La Gen 2 ne se tire jamais au travail : elle s'achète en boutique, donc
- * elle n'existe pas avant que l'arène ouvre. Annoncer une étagère vide en désignant un magasin
- * fermé pour six semaines, c'est promettre ce qu'on ne sert pas.
+ * L'étagère regardée. La Gen 2 n'a ni étagère, ni articles, ni succès avant son ouverture
+ * (`shared/gen2.js`) : le travail ne la tire pas encore et la boutique ne la vend pas.
  *
- * Le repli n'est pas décoratif : un joueur resté sur la seconde étagère au moment de la
- * fermeture s'y retrouverait enfermé, devant cent cases grises et sans onglet pour en sortir.
+ * Le repli n'est pas décoratif : un joueur resté sur la seconde étagère quand elle disparaît
+ * s'y retrouverait enfermé, devant cent cases grises et sans onglet pour en sortir.
  */
+const gen2Ouverte = computed(() => gen2Open(parisDay()) || gen2Force)
 const gen = ref(1)
-watch(areneOuverte, (ouverte) => { if (!ouverte) gen.value = 1 }, { immediate: true })
+watch(gen2Ouverte, (ouverte) => { if (!ouverte && gen.value === 2) gen.value = 1 }, { immediate: true })
+// `connected` d'abord, pour la même raison que `monRang` : `arena` n'est pas réactif.
+const boutique = computed(() => (connected.value && arena ? arena.shop.value : []).filter((a) => a.gen !== 2 || gen2Ouverte.value))
 const duelShown = ref(null)
 
 /**
@@ -791,7 +796,7 @@ useKeyboardNav({
       v-if="route.name === 'collection'"
       :by-species="collection.dex.bySpecies.value" :available="availableById" :evolvable="collection.dex.evolvableIds.value"
       :active-tiers="filters.activeTiers.value" :status-filter="filters.statusFilter.value"
-      :query="filters.query.value" :gen="gen" :gen2="areneOuverte" :team="teamShelf"
+      :query="filters.query.value" :gen="gen" :gen2="gen2Ouverte" :team="teamShelf"
       @select="(id) => router.go('collection', id)"
       @toggle-tier="filters.toggleTier" @set-status-filter="filters.setStatusFilter"
       @set-query="filters.setQuery" @reset-filters="filters.reset"
@@ -824,7 +829,7 @@ useKeyboardNav({
       v-if="view === 'succes'"
       :owned="achievements.owned.value" :counts="achievements.counts.value" :progress="achievements.progress.value"
       :ready="achievements.ready.value" :error="achievements.error.value"
-      :focus="achievementFocus" :arena-open="areneOuverte"
+      :focus="achievementFocus" :arena-open="areneOuverte" :gen2-open="gen2Ouverte"
       @retry="achievements.load(dataClient, collectionData)"
     />
 
@@ -894,7 +899,7 @@ useKeyboardNav({
 
     <ShopPanel
       v-if="shopOpen && arena && areneOuverte"
-      :pokedollars="arena.pokedollars.value" :shop="arena.shop.value" :busy="arenaBusy"
+      :pokedollars="arena.pokedollars.value" :shop="boutique" :busy="arenaBusy"
       :tab="route.param === 'revente' ? 'revente' : 'acheter'"
       :sale-count="surplus.reduce((n, g) => n + g.items.length - 1, 0)"
       @buy="onBuy" @tab="(t) => router.go('shop', t === 'revente' ? 'revente' : null)"

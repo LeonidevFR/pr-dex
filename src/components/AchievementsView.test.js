@@ -22,6 +22,14 @@ describe('AchievementsView', () => {
     expect(mountView().find('.ach-total').text()).toBe('2 / 65')
   })
 
+  // Avant le 1er février 2027, les six succès de Johto ne comptent pas : 59 et non 65.
+  it('laisse les succès de Johto hors du total avant l’ouverture de la Gen 2', () => {
+    const w = mountView({ gen2Open: false })
+    expect(w.find('.ach-total').text()).toBe('2 / 59')
+    expect(w.find('[data-code="gen2-1"]').exists()).toBe(false)
+    expect(w.find('[data-code="beasts"]').exists()).toBe(false)
+  })
+
   it('un succès obtenu montre son nom, sa date, son palier et qui l’a', () => {
     const r = row(mountView(), 'deja-vu')
     expect(r.find('.ach-name').text()).toBe('Déjà-vu')

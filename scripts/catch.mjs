@@ -68,7 +68,7 @@ export function sinceDate(catches, bootstrap) {
  */
 export function toRows(userId, source, events) {
   return events.map((e) => {
-    const { species, shiny } = drawFrom(entryKey(source, e.externalId))
+    const { species, shiny } = drawFrom(entryKey(source, e.externalId), e.date)
     return {
       user_id: userId,
       source,

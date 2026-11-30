@@ -157,23 +157,22 @@ export function familyLine(id) {
 // Léviator ne se tire jamais : seul accès, faire évoluer Magicarpe (40 bonbons, cf. son coût
 // volontairement élevé). Exception ciblée, pas une règle générale sur les 3e évolutions —
 // celles-ci (Dracaufeu, Tortank...) restent tirables normalement.
-// La Gen 2 entière s'ajoute à l'exception : ces espèces ne s'obtiennent qu'en boutique, avec
-// des pokédollars gagnés en arène. C'est ce qui les garde désirables sans toucher aux cotes de
-// personne — le tirage du travail reste exactement celui qu'il a toujours été.
+// La Gen 2 entière s'y ajoute jusqu'à son ouverture (`gen2Open`) : avant, le travail ne tire
+// que la Gen 1. `POOL` est ce tirage d'avant, `POOL_GEN2` celui d'après, Léviator toujours exclu.
 export const NOT_DRAWABLE = new Set([130, ...SPECIES_GEN2.map(([id]) => id)])
 
 export const POOL = { c: [], u: [], r: [], l: [] }
+export const POOL_GEN2 = { c: [], u: [], r: [], l: [] }
 for (const s of Object.values(DEX)) {
-  if (NOT_DRAWABLE.has(s.id)) continue
-  POOL[s.tier].push(s.id)
+  if (s.id !== 130) POOL_GEN2[s.tier].push(s.id)
+  if (!NOT_DRAWABLE.has(s.id)) POOL[s.tier].push(s.id)
 }
 
 /**
  * Les espèces d'un palier dans une génération donnée, Léviator excepté.
  *
- * `POOL` ne contient que ce que le travail peut tirer — la Gen 2 en est exclue par
- * construction. La boutique, elle, a besoin de l'inverse : tirer dans une génération précise
- * qu'aucun travail ne donne. D'où cette fonction plutôt qu'un second pool figé, qui aurait
+ * `POOL` ne contient que ce que le travail peut tirer — la Gen 2 en est exclue avant son
+ * ouverture. La boutique, elle, tire dans une génération précise. D'où cette fonction plutôt qu'un second pool figé, qui aurait
  * dupliqué la règle d'exclusion de Léviator et fini par en diverger.
  */
 export function poolOf(tier, gen = 1) {
