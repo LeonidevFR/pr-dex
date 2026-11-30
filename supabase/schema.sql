@@ -2222,7 +2222,7 @@ CREATE POLICY "team_cards_update_own" ON "public"."team_cards" FOR UPDATE USING 
 ALTER TABLE "public"."team_members" ENABLE ROW LEVEL SECURITY;
 
 
-CREATE POLICY "team_members_select_authenticated" ON "public"."team_members" FOR SELECT TO "authenticated" USING (true);
+CREATE POLICY "team_members_select_authenticated" ON "public"."team_members" FOR SELECT TO "authenticated" USING (((("now"() AT TIME ZONE 'Europe/Paris'::"text"))::"date" >= '2026-12-15'::"date"));
 
 
 
