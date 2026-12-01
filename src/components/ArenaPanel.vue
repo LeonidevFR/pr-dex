@@ -1,9 +1,10 @@
 <script setup>
 import RewardTable from './RewardTable.vue'
-import { Sparkle } from '@lucide/vue'
+import PokeCard from './PokeCard.vue'
+import { Search, Sparkle } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
-import { DEX, TIER_LABEL, TIER_VAR } from '../../shared/species.js'
-import { REWARD } from '../../shared/arena-economy.js'
+import { DEX, TIER_LABEL, TIER_ORDER, TIER_VAR } from '../../shared/species.js'
+import { COMPUTER_REWARD, REWARD } from '../../shared/arena-economy.js'
 import { spriteUrl } from '../lib/sprites.js'
 import { routePath } from '../composables/useRoute.js'
 
@@ -86,6 +87,32 @@ const bySpecies = computed(() => {
   return [...map.values()].sort((a, b) => b.maxLevel - a.maxLevel || a.species - b.species)
 })
 
+/**
+ * Chercher dans sa main, sans que l'écran choisisse à la place du joueur : un nom, un palier, un
+ * ordre. Rien n'est filtré ni réordonné tant qu'on n'y touche pas.
+ */
+const TIERS = [...TIER_ORDER].reverse()
+const TRIS = [['niveau', 'Niveau'], ['rarete', 'Rareté'], ['numero', 'Numéro'], ['nom', 'Nom']]
+const recherche = ref('')
+const palier = ref(null)
+const tri = ref('niveau')
+const plat = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+const visibles = computed(() => {
+  const q = plat(recherche.value.trim())
+  const liste = bySpecies.value.filter((g) =>
+    (!palier.value || DEX[g.species].tier === palier.value) && (!q || plat(DEX[g.species].name).includes(q)))
+  if (tri.value === 'niveau') return liste
+  const rang = (g) => TIER_ORDER.indexOf(DEX[g.species].tier)
+  const ordres = {
+    rarete: (a, b) => rang(b) - rang(a) || b.maxLevel - a.maxLevel || a.species - b.species,
+    numero: (a, b) => a.species - b.species,
+    nom: (a, b) => DEX[a.species].name.localeCompare(DEX[b.species].name, 'fr'),
+  }
+  return [...liste].sort(ordres[tri.value])
+})
+const filtre = computed(() => !!recherche.value.trim() || !!palier.value)
+function toutMontrer() { recherche.value = ''; palier.value = null }
+
 /** Les exemplaires d'une espèce, du plus aguerri au plus frais. */
 const specimens = computed(() => props.engageable
   .filter((e) => e.species === picking.value)
@@ -132,6 +159,9 @@ function take(duelId) {
         <h1 class="view-title">Duels</h1>
       </div>
       <div class="view-totals">
+        <button class="btn-ghost regles-btn" :aria-expanded="rulesOpen" @click="rulesOpen = !rulesOpen">
+          {{ rulesOpen ? 'Masquer les règles' : 'Règles' }}
+        </button>
         <div>
           <div class="eyebrow">Engagements</div>
           <div class="view-num" :class="{ 'is-spent': !credits }">{{ credits }}</div>
@@ -143,42 +173,12 @@ function take(duelId) {
       </div>
     </div>
 
-  <!-- Les défis des collègues d'abord : c'est ce qui attend une réponse, et ce qui expire. -->
-  <div class="sect">
-    <div class="eyebrow sect-h">
-      <span>Défis à relever</span>
-      <span v-if="others.length" class="mono">{{ others.length }} en attente</span>
-    </div>
-    <p v-if="!others.length" class="muted">
-      Personne n’attend de preneur. Poste le tien : s’il reste seul, l’ordinateur le relèvera
-      demain.
-    </p>
-    <div v-else class="defis">
-      <div v-for="d in others" :key="d.id" class="defi" :class="{ cible: target?.id === d.id }">
-        <div class="defi-txt">
-          <span><b class="defi-login">{{ d.login ?? 'Un collègue' }}</b> te défie</span>
-          <span class="muted">Son Pokémon reste caché jusqu’au combat.</span>
-        </div>
-        <button
-          class="defi-btn" :class="target?.id === d.id ? 'btn-ghost' : 'btn-solid'"
-          :disabled="busy || !canPlay" :aria-pressed="target?.id === d.id" @click="aim(d)"
-        >{{ target?.id === d.id ? 'Choisi' : 'Relever' }}</button>
-      </div>
-    </div>
-  </div>
+  <p v-if="!credits" class="muted sans-credit">
+    Tu as joué tous tes engagements. Il en revient <b>un par jour ouvré</b>, et ils
+    s’accumulent jusqu’à cinq. Reviens demain.
+  </p>
 
-  <div class="sect">
-    <div class="sect-h">
-      <span>Règles</span>
-      <button class="btn-ghost" @click="rulesOpen = !rulesOpen">
-        {{ rulesOpen ? 'Masquer les règles' : 'Comment ça marche' }}
-      </button>
-    </div>
-    <p v-if="!credits" class="muted">
-      Tu as joué tous tes engagements. Il en revient <b>un par jour ouvré</b>, et ils
-      s’accumulent jusqu’à cinq. Reviens demain.
-    </p>
-  <template v-if="rulesOpen">
+  <div v-if="rulesOpen" class="sect regles">
     <div class="arena-rule">
       <b>Engager</b>
       <span class="muted">
@@ -241,10 +241,33 @@ function take(duelId) {
         légendaire descendu chaque semaine finit toujours par tomber.
       </span>
     </div>
-  </template>
+    <!-- Le barème fait partie des règles : il s'ouvre avec elles. -->
+    <RewardTable />
   </div>
-  <!-- Le barème fait partie des règles : il s'ouvre avec elles. -->
-  <RewardTable v-if="rulesOpen" />
+
+  <!-- Les défis des collègues d'abord : c'est ce qui attend une réponse, et ce qui expire. -->
+  <div class="sect">
+    <div class="eyebrow sect-h">
+      <span>Défis à relever</span>
+      <span v-if="others.length" class="mono">{{ others.length }} en attente</span>
+    </div>
+    <p v-if="!others.length" class="muted">
+      Personne n’attend de preneur. Poste le tien : s’il reste seul, l’ordinateur le relèvera
+      demain.
+    </p>
+    <div v-else class="defis">
+      <div v-for="d in others" :key="d.id" class="defi" :class="{ cible: target?.id === d.id }">
+        <div class="defi-txt">
+          <span><b class="defi-login">{{ d.login ?? 'Un collègue' }}</b> te défie</span>
+          <span class="muted">Son Pokémon reste caché jusqu’au combat.</span>
+        </div>
+        <button
+          class="defi-btn btn-ghost"
+          :disabled="busy || !canPlay" :aria-pressed="target?.id === d.id" @click="aim(d)"
+        >{{ target?.id === d.id ? 'Choisi' : 'Relever' }}</button>
+      </div>
+    </div>
+  </div>
 
   <!--
     Ses propres défis, tous. On n'en montrait qu'un, alors qu'on peut en poster autant qu'on a
@@ -269,6 +292,76 @@ function take(duelId) {
   </div>
 
   <div ref="pickSection" class="sect">
+    <!--
+      Le second temps : la mise posée sur la table, face à une carte qu'on ne voit pas. Elle
+      prend la place de la grille plutôt que de s'y ajouter : une barre posée à la suite d'une
+      grille qui défile sortait de l'écran au moment où l'on venait de choisir.
+    -->
+    <div v-if="chosen" class="table-jeu">
+      <div class="eyebrow sect-h">
+        <span>Ta mise</span>
+        <button class="cancel-btn" :disabled="busy" @click="chosen = null">Changer de Pokémon</button>
+      </div>
+      <div class="table-tapis">
+        <div class="table-cote">
+          <div class="pkc-stage table-carte">
+            <PokeCard :species-id="found(chosen).species" :tier="tierOf(chosen)" :shiny="found(chosen).shiny" />
+          </div>
+          <div class="line-name">
+            <b>{{ nameOf(chosen) }}</b> · niv. {{ levelOf(chosen) }} ·
+            <span :class="{ 'form-up': formOfKey(chosen).factor > 1,
+                            'form-down': formOfKey(chosen).factor < 1 }">
+              {{ formOfKey(chosen).name.toLowerCase() }}
+            </span>
+          </div>
+        </div>
+        <span class="table-contre">contre</span>
+        <div class="table-cote">
+          <div class="pli-dos table-dos" aria-hidden="true">
+            <span class="pli-rosace"></span>
+            <span class="pli-coin tl"></span><span class="pli-coin tr"></span>
+            <span class="pli-coin bl"></span><span class="pli-coin br"></span>
+          </div>
+          <div class="line-name">
+            <b>{{ target ? (target.login ?? 'Un collègue') : 'Un collègue ou l’ordinateur' }}</b>
+            <span class="muted"> · caché jusqu’au combat</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ce que ce palier met en jeu, tiré du barème : des plafonds, l'enjeu réel suivant le
+           moins rare des deux Pokémon. -->
+      <dl class="table-enjeu">
+        <div>
+          <dt>Si tu gagnes contre un joueur</dt>
+          <dd>
+            jusqu’à <b>{{ REWARD[tierOf(chosen)].dollars }} ₽</b> et
+            <b>{{ REWARD[tierOf(chosen)].points }} points</b>, un niveau ou plus, une carte
+          </dd>
+        </div>
+        <div>
+          <dt>Si tu perds contre un joueur</dt>
+          <dd>{{ nameOf(chosen) }} est détruit, l’espèce reste à ta collection</dd>
+        </div>
+        <div v-if="!target">
+          <dt>Contre l’ordinateur</dt>
+          <dd>jusqu’à <b>{{ COMPUTER_REWARD[tierOf(chosen)] }} ₽</b> si tu gagnes, rien de perdu sinon</dd>
+        </div>
+      </dl>
+
+      <div v-if="target" class="table-actions">
+        <button class="btn-solid" :disabled="busy" @click="take(target.id)">
+          Relever le défi de {{ target.login ?? 'ce collègue' }}
+        </button>
+        <button class="btn-ghost" :disabled="busy" @click="target = null">Annuler</button>
+      </div>
+      <div v-else class="table-actions">
+        <button class="btn-solid" :disabled="busy" @click="play(false)">Poster un défi</button>
+        <button class="btn-ghost" :disabled="busy" @click="play(true)">Affronter l’ordinateur</button>
+      </div>
+    </div>
+
+    <template v-else>
     <div class="eyebrow sect-h">
       <span>Choisis ton Pokémon</span>
       <span class="mono muted">{{ engageable.length }} exemplaire{{ engageable.length > 1 ? 's' : '' }}</span>
@@ -281,6 +374,28 @@ function take(duelId) {
     <p v-if="!engageable.length" class="muted">
       Aucun exemplaire à engager pour l’instant.
     </p>
+    <div v-if="!picking && engageable.length" class="toolbar mise-outils">
+      <label class="tray-search-wrap">
+        <Search :size="15" aria-hidden="true" />
+        <input v-model="recherche" class="tray-search" type="search" placeholder="Chercher un Pokémon" aria-label="Chercher un Pokémon">
+      </label>
+      <div class="filter-group" role="group" aria-label="Rareté">
+        <button
+          v-for="t in TIERS" :key="t" type="button" class="filter-chip tier-chip" :class="{ active: palier === t }"
+          :style="{ '--tier': TIER_VAR[t] }" :aria-pressed="palier === t" @click="palier = palier === t ? null : t"
+        >{{ TIER_LABEL[t] }}</button>
+      </div>
+      <label class="board-tri">
+        Trier par
+        <select v-model="tri">
+          <option v-for="[cle, label] in TRIS" :key="cle" :value="cle">{{ label }}</option>
+        </select>
+      </label>
+    </div>
+    <p v-if="!picking && filtre && !visibles.length" class="muted">
+      Aucun de tes Pokémon ne correspond.
+      <button class="cancel-btn" style="margin-left:8px;padding:4px 10px" @click="toutMontrer">Tout montrer</button>
+    </p>
     <!--
       Les mêmes vignettes que le choix d'exemplaire de la fiche : un seul geste de sélection
       dans toute l'application. Les tuiles d'avant étaient un reste de l'ancienne direction,
@@ -288,7 +403,7 @@ function take(duelId) {
     -->
     <div v-if="!picking" class="specimens especes">
       <button
-        v-for="g in bySpecies" :key="g.species" type="button" class="specimen"
+        v-for="g in visibles" :key="g.species" type="button" class="specimen"
         :class="{ on: chosen && found(chosen)?.species === g.species, shiny: g.shiny }"
         :aria-pressed="chosen && found(chosen)?.species === g.species ? 'true' : 'false'"
         :disabled="!canPlay" :title="DEX[g.species].name"
@@ -302,6 +417,7 @@ function take(duelId) {
         <span class="specimen-ref mono">niv. {{ g.maxLevel }}</span>
       </button>
     </div>
+
 
     <template v-if="picking">
       <p class="muted" style="margin:12px 0 8px">
@@ -334,34 +450,7 @@ function take(duelId) {
         </button>
       </div>
     </template>
-  </div>
-
-  <!--
-    Collée en bas du panneau : la grille défile, et une barre d'action posée à sa suite
-    sortait de l'écran au moment précis où l'on venait de choisir. On cliquait, rien ne
-    semblait se produire — parce que ce qui avait changé n'était plus visible.
-  -->
-  <div v-if="chosen" class="arena-bar">
-    <div class="arena-bar-txt">
-      <div class="line-name">
-        {{ nameOf(chosen) }} · niv. {{ levelOf(chosen) }} ·
-        <span :class="{ 'form-up': formOfKey(chosen).factor > 1,
-                        'form-down': formOfKey(chosen).factor < 1 }">
-          {{ formOfKey(chosen).name.toLowerCase() }}
-        </span>
-      </div>
-      <div class="muted" style="font-size:11.5px">S’il perd, il est détruit.</div>
-    </div>
-    <div v-if="target" class="arena-bar-actions">
-      <button class="btn-solid" :disabled="busy" @click="take(target.id)">
-        Relever le défi de {{ target.login ?? 'ce collègue' }}
-      </button>
-      <button class="btn-ghost" :disabled="busy" @click="target = null">Annuler</button>
-    </div>
-    <div v-else class="arena-bar-actions">
-      <button class="btn-solid" :disabled="busy" @click="play(false)">Poster un défi</button>
-      <button class="btn-ghost" :disabled="busy" @click="play(true)">Affronter l’ordinateur</button>
-    </div>
+    </template>
   </div>
 
   <!--

@@ -55,10 +55,40 @@ describe('ArenaPanel', () => {
   it('rappelle l’enjeu dans la barre d’action, sans quitter l’écran', async () => {
     const w = monter()
     await w.findAll('.especes .specimen')[0].trigger('click')
-    const barre = w.find('.arena-bar')
+    const barre = w.find('.table-jeu')
     expect(barre.exists()).toBe(true)
     expect(barre.text()).toContain('Dracaufeu')
-    expect(barre.text()).toContain('S’il perd, il est détruit')
+    expect(barre.text()).toContain('est détruit')
+  })
+
+  it('pose la mise sur une table, face à une carte cachée, avec ce que son palier met en jeu', async () => {
+    const w = monter()
+    await w.findAll('.especes .specimen')[0].trigger('click')
+    const table = w.find('.table-jeu')
+    expect(table.find('.table-carte').exists()).toBe(true)
+    expect(table.find('.table-dos').exists()).toBe(true)
+    // Dracaufeu est rare : 250 ₽ et 25 points au plus contre un joueur, 50 ₽ contre l'ordinateur.
+    expect(table.find('.table-enjeu').text()).toContain('250 ₽')
+    expect(table.find('.table-enjeu').text()).toContain('25 points')
+    expect(table.find('.table-enjeu').text()).toContain('50 ₽')
+    await table.findAll('button').find((b) => b.text() === 'Changer de Pokémon').trigger('click')
+    expect(w.find('.table-jeu').exists()).toBe(false)
+    expect(w.findAll('.especes .specimen')).toHaveLength(2)
+  })
+
+  it('cherche, filtre par rareté et trie la main sans rien écarter d’office', async () => {
+    const w = monter()
+    expect(w.findAll('.especes .specimen').map((v) => v.text())).toEqual([expect.stringContaining('Dracaufeu'), expect.stringContaining('Pikachu')])
+    await w.find('.tray-search').setValue('pika')
+    expect(w.findAll('.especes .specimen')).toHaveLength(1)
+    await w.find('.tray-search').setValue('')
+    await w.findAll('.tier-chip').find((c) => c.text() === 'Légendaire').trigger('click')
+    expect(w.findAll('.especes .specimen')).toHaveLength(0)
+    await w.findAll('button').find((b) => b.text() === 'Tout montrer').trigger('click')
+    await w.find('.board-tri select').setValue('numero')
+    expect(w.findAll('.especes .specimen')[0].text()).toContain('Dracaufeu')
+    await w.find('.board-tri select').setValue('nom')
+    expect(w.findAll('.especes .specimen')[0].text()).toContain('Dracaufeu')
   })
 
   it('poste un défi avec l’exemplaire choisi', async () => {
@@ -103,7 +133,7 @@ describe('ArenaPanel', () => {
     const w = monter({ challenges: [{ id: 7, login: 'bob-dev', created_at: 'x' }] })
     await w.find('.defi-btn').trigger('click')
     await w.findAll('.especes .specimen')[0].trigger('click')
-    await w.findAll('.arena-bar button').find((b) => b.text() === 'Relever le défi de bob-dev').trigger('click')
+    await w.findAll('.table-jeu button').find((b) => b.text() === 'Relever le défi de bob-dev').trigger('click')
     expect(w.emitted('accept')[0]).toEqual([7, 'github:a'])
     expect(w.find('.defi-rappel').exists()).toBe(false)
   })
@@ -138,7 +168,7 @@ describe('ArenaPanel', () => {
   it('explique les règles à la demande, sans les imposer', async () => {
     const w = monter()
     expect(w.text()).not.toContain('le moins rare des deux Pokémon')
-    await w.findAll('.btn-ghost').find((b) => b.text().includes('Comment ça marche')).trigger('click')
+    await w.findAll('.btn-ghost').find((b) => b.text() === 'Règles').trigger('click')
     expect(w.text()).toContain('le moins rare des deux Pokémon')
     expect(w.text()).toContain('une chance sur vingt')
     expect(w.text()).toContain('Joueur ou ordinateur')
@@ -199,17 +229,17 @@ describe('forme du jour', () => {
   it('annonce la forme de l’exemplaire retenu dans la barre d’action', async () => {
     const w = monter({ formOfKey: () => enForme })
     await w.findAll('.especes .specimen')[0].trigger('click')
-    expect(w.find('.arena-bar').text().toLowerCase()).toContain('en pleine forme')
+    expect(w.find('.table-jeu').text().toLowerCase()).toContain('en pleine forme')
   })
 
   it('distingue visuellement une forme au-dessus et en dessous de la normale', async () => {
     const bon = monter({ formOfKey: () => enForme })
     await bon.findAll('.especes .specimen')[0].trigger('click')
-    expect(bon.find('.arena-bar .form-up').exists()).toBe(true)
+    expect(bon.find('.table-jeu .form-up').exists()).toBe(true)
 
     const mauvais = monter({ formOfKey: () => epuise })
     await mauvais.findAll('.especes .specimen')[0].trigger('click')
-    expect(mauvais.find('.arena-bar .form-down').exists()).toBe(true)
+    expect(mauvais.find('.table-jeu .form-down').exists()).toBe(true)
   })
 
   it('la donne aussi pour chaque exemplaire au moment de choisir', async () => {
@@ -230,8 +260,8 @@ describe('forme du jour', () => {
 describe('arrivée depuis la fiche d’une espèce', () => {
   it('retient d’emblée le Pokémon présélectionné', () => {
     const w = monter({ preselect: 'github:b' })
-    expect(w.find('.arena-bar').exists()).toBe(true)
-    expect(w.find('.arena-bar').text()).toContain('Pikachu')
+    expect(w.find('.table-jeu').exists()).toBe(true)
+    expect(w.find('.table-jeu').text()).toContain('Pikachu')
   })
 
   it('laisse alors toutes les options ouvertes', () => {
@@ -239,8 +269,8 @@ describe('arrivée depuis la fiche d’une espèce', () => {
       preselect: 'github:b',
       challenges: [{ id: 7, login: 'bob-dev', created_at: 'x' }],
     })
-    expect(w.find('.arena-bar .btn-solid').text()).toContain('Poster un défi')
-    expect(w.findAll('.arena-bar .btn-ghost').some((b) => b.text().includes('ordinateur'))).toBe(true)
+    expect(w.find('.table-jeu .btn-solid').text()).toContain('Poster un défi')
+    expect(w.findAll('.table-jeu .btn-ghost').some((b) => b.text().includes('ordinateur'))).toBe(true)
     expect(w.find('.defi-btn').attributes('disabled')).toBeUndefined()
   })
 })
@@ -301,8 +331,9 @@ describe('retour à la grille après un engagement', () => {
   it('referme la liste des exemplaires en postant un défi', async () => {
     const w = await monter({ engageable: deuxMemes })
     await ouvrirLaListe(w)
+    // L'exemplaire choisi, la table prend la place des deux grilles.
     expect(w.findAll('.especes .specimen')).toHaveLength(0)
-    expect(w.findAll('.exemplaires .specimen')).toHaveLength(2)
+    expect(w.find('.table-jeu').exists()).toBe(true)
 
     await w.findAll('button').find((b) => b.text().includes('Poster un défi')).trigger('click')
     expect(w.emitted('engage')).toHaveLength(1)
@@ -316,7 +347,7 @@ describe('retour à la grille après un engagement', () => {
     })
     await w.find('.defi-btn').trigger('click')
     await ouvrirLaListe(w)
-    await w.findAll('.arena-bar button').find((b) => b.text().startsWith('Relever le défi')).trigger('click')
+    await w.findAll('.table-jeu button').find((b) => b.text().startsWith('Relever le défi')).trigger('click')
     expect(w.emitted('accept')).toHaveLength(1)
     expect(w.findAll('.especes .specimen').length).toBeGreaterThan(0)
   })

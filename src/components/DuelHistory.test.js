@@ -20,7 +20,7 @@ describe('DuelHistory', () => {
   it('lit la première page, sans filtre, depuis mon identifiant', async () => {
     const load = vi.fn(async () => ({ duels: [duel()], plus: false }))
     await monter(load)
-    expect(load).toHaveBeenCalledWith({ userId: MOI, offset: 0, limit: 20, issue: 'tous', adversaire: 'tous' })
+    expect(load).toHaveBeenCalledWith({ userId: MOI, offset: 0, limit: 5, issue: 'tous', adversaire: 'tous' })
   })
 
   it('résume une victoire contre un joueur : adversaire, enjeu, gains', async () => {
