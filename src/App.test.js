@@ -346,17 +346,17 @@ describe('la saison', () => {
     await aller(w, 'Scores')
     await flushPromises()
     expect(location.pathname).toBe('/classements')
-    // L'arène est ouverte en démonstration : la saison d'abord, la collection dans son onglet.
-    expect(w.findAll('.podium-marche')).toHaveLength(3)
-    await w.findAll('.onglet').find((o) => o.text() === 'Collection').trigger('click')
-    await flushPromises()
-    expect(location.pathname).toBe('/classements/collection')
+    // L'arène est ouverte en démonstration : la collection d'abord, la saison dans son onglet.
     expect(w.findAll('.board-table')).toHaveLength(1)
+    await w.findAll('.onglet').find((o) => o.text() === 'Saison').trigger('click')
+    await flushPromises()
+    expect(location.pathname).toBe('/classements/saison')
+    expect(w.findAll('.podium-marche')).toHaveLength(3)
   })
 
   // Sa propre ligne mène chez soi : le même clic, l'autre destination.
   it('emmène à sa propre fiche depuis sa ligne du classement', async () => {
-    window.history.replaceState({}, '', '/classements?demo&arene')
+    window.history.replaceState({}, '', '/classements/saison?demo&arene')
     const w = await mountApp()
     await flushPromises()
     const moi = w.findAll('.podium-voir').find((r) => r.text().includes('leonard'))
@@ -368,7 +368,7 @@ describe('la saison', () => {
 
   // Un nom qu'on regarde depuis des semaines mérite de mener quelque part.
   it('emmène à la fiche d’un joueur du classement', async () => {
-    window.history.replaceState({}, '', '/classements?demo&arene')
+    window.history.replaceState({}, '', '/classements/saison?demo&arene')
     const w = await mountApp()
     await flushPromises()
     const autre = w.findAll('.podium-voir').find((r) => !r.text().includes('leonard'))

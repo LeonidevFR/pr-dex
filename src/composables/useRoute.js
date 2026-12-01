@@ -36,8 +36,8 @@ const AVEC_PARAM = { collection: 'species', profile: 'login', shop: 'onglet', cl
 /** Les onglets de la boutique autres que celui par défaut (« Acheter », sans paramètre). */
 export const SHOP_TABS = ['revente']
 
-/** Idem pour les classements : la saison s'ouvre par défaut, la collection porte son nom. */
-export const BOARD_TABS = ['collection']
+/** Idem pour les classements : la collection s'ouvre par défaut, la saison porte son nom. */
+export const BOARD_TABS = ['saison']
 const ONGLETS = { shop: SHOP_TABS, classements: BOARD_TABS }
 
 const DEFAUT = { name: 'collection', param: null }

@@ -50,6 +50,27 @@ describe('SeasonBoard', () => {
     expect(w.findAll('.board-table tbody tr')).toHaveLength(1)
   })
 
+  // Le rang vient de la base, qui classe les ex aequo au même rang et saute le suivant.
+  it('pose les ex aequo sur la même marche, et ne dit pas libre celle qu’ils ont prise', () => {
+    const w = monter({ leaderboard: [
+      { ...CLASSEMENT[0], rank: 1 }, { ...CLASSEMENT[3], points: 310, rank: 1 },
+      { ...CLASSEMENT[1], rank: 3 }, { ...CLASSEMENT[2], rank: 4 },
+    ] })
+    expect(w.findAll('.rang-1 .podium-nom').map((n) => n.text())).toEqual(['marion-g', 'leonard · toi'])
+    expect(w.find('.rang-2').text()).toContain('Ex æquo')
+    expect(w.find('.rang-3 .podium-nom').text()).toBe('thomas-k')
+    expect(w.text()).toContain('Tu es sur le podium')
+  })
+
+  it('compte ce qui manque depuis le dernier rang du podium quand des ex aequo sautent le troisième', () => {
+    const w = monter({ leaderboard: [
+      { ...CLASSEMENT[0], rank: 1 },
+      { ...CLASSEMENT[1], rank: 2 }, { ...CLASSEMENT[2], points: 185, rank: 2 },
+      { ...CLASSEMENT[3], rank: 4 },
+    ] })
+    expect(w.text()).toContain('90 points')
+  })
+
   it('laisse libre une marche que personne n’occupe encore', () => {
     const w = monter({ leaderboard: CLASSEMENT.slice(0, 2) })
     expect(w.find('.rang-3').text()).toContain('Marche libre')

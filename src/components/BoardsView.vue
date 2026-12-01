@@ -23,11 +23,11 @@ const props = defineProps({
   /** Les saisons closes, avec leur podium. */
   seasons: { type: Array, default: () => [] },
   /** L'onglet ouvert : `saison` ou `collection`. Sans arène, il n'y a que la collection. */
-  tab: { type: String, default: 'saison' },
+  tab: { type: String, default: 'collection' },
 })
 defineEmits(['profile', 'me', 'tab'])
 
-const ONGLETS = [['saison', 'Saison'], ['collection', 'Collection']]
+const ONGLETS = [['collection', 'Collection'], ['saison', 'Saison']]
 const onglet = computed(() => (props.arenaOpen ? props.tab : 'collection'))
 const restants = computed(() => (props.season ? daysLeftInSeason(props.season) : 0))
 const passees = computed(() => [...props.seasons].sort((a, b) => (a.season < b.season ? 1 : -1)))
@@ -42,7 +42,7 @@ const toutes = ref(false)
  *
  * Elles ont partagé une seule page, la saison rangée sous les statistiques de collection. Les
  * points de duel repartent de zéro tous les deux mois et ne concernent que ceux qui jouent : ils
- * ont leur onglet, ouvert par défaut, sans quitter le lieu où l'on vient se comparer.
+ * ont leur onglet, en second : la collection, que tout le monde remplit, ouvre la page.
  *
  * Tant que l'arène est fermée il n'y a qu'une mesure, et la page n'a donc pas d'onglets.
  */

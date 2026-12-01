@@ -818,8 +818,8 @@ useKeyboardNav({
       :leaderboard="arena ? arena.leaderboard.value : []"
       :season="arena ? arena.season.value : ''" :arena-open="areneOuverte && !!arena"
       :last-season="lastSeason" :seasons="arena ? arena.seasons.value : []"
-      :tab="route.param === 'collection' ? 'collection' : 'saison'"
-      @tab="(t) => router.go('classements', t === 'collection' ? 'collection' : null)"
+      :tab="route.param === 'saison' ? 'saison' : 'collection'"
+      @tab="(t) => router.go('classements', t === 'saison' ? 'saison' : null)"
       @profile="(p) => router.go('profile', p)" @me="router.go('moi')"
     />
 
@@ -896,7 +896,7 @@ useKeyboardNav({
       :my-open="arena.myOpen.value" :level-of="arena.levelOf"
       :form-of-key="arena.formOfKey" :busy="arenaBusy"
       :preselect="arenaPreselect"
-      @engage="onEngage" @accept="onAccept" @navigate="(v) => router.go(v)"
+      @engage="onEngage" @accept="onAccept" @navigate="(v, p) => router.go(v, p ?? null)"
     >
       <DuelHistory
         v-if="client?.readDuelHistory" :load="client.readDuelHistory" :user-id="userId"

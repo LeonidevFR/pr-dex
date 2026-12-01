@@ -570,7 +570,7 @@
   .rang-1 .podium-avatar{width:88px;height:88px;border:2px solid var(--gold)}
   .podium-nom{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:15px;color:var(--fg)}
   .podium-nom i{font-style:normal;font-weight:400;color:var(--fg-3)}
-  .podium-marche.me .podium-nom{color:var(--gold)}
+  .podium-joueur.me .podium-nom{color:var(--gold)}
   .podium-marche.libre .podium-nom{font-weight:400;color:var(--fg-3)}
   .podium-points{font-size:13px;color:var(--fg-2)}
   .podium-points b{font-family:var(--f-title);font-weight:400;font-size:26px;color:var(--fg-title);margin-right:4px}
