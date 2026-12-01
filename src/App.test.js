@@ -346,8 +346,12 @@ describe('la saison', () => {
     await aller(w, 'Scores')
     await flushPromises()
     expect(location.pathname).toBe('/classements')
-    // Les deux classements, puisque l'arène est ouverte en démonstration.
-    expect(w.findAll('.board-table')).toHaveLength(2)
+    // L'arène est ouverte en démonstration : la saison d'abord, la collection dans son onglet.
+    expect(w.findAll('.podium-marche')).toHaveLength(3)
+    await w.findAll('.onglet').find((o) => o.text() === 'Collection').trigger('click')
+    await flushPromises()
+    expect(location.pathname).toBe('/classements/collection')
+    expect(w.findAll('.board-table')).toHaveLength(1)
   })
 
   // Sa propre ligne mène chez soi : le même clic, l'autre destination.
@@ -355,7 +359,7 @@ describe('la saison', () => {
     window.history.replaceState({}, '', '/classements?demo&arene')
     const w = await mountApp()
     await flushPromises()
-    const moi = w.findAll('.saison-voir').find((r) => r.text().includes('leonard'))
+    const moi = w.findAll('.podium-voir').find((r) => r.text().includes('leonard'))
     await moi.trigger('click')
     await flushPromises()
     expect(location.pathname).toBe('/moi')
@@ -367,7 +371,7 @@ describe('la saison', () => {
     window.history.replaceState({}, '', '/classements?demo&arene')
     const w = await mountApp()
     await flushPromises()
-    const autre = w.findAll('.saison-voir').find((r) => !r.text().includes('leonard'))
+    const autre = w.findAll('.podium-voir').find((r) => !r.text().includes('leonard'))
     await autre.trigger('click')
     await flushPromises()
     expect(location.pathname).toMatch(/^\/profile\//)

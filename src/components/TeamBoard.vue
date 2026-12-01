@@ -28,9 +28,13 @@ const COLUMNS = [
   ['species', 'Espèces'], ['shinySpecies', 'Shiny'], ['legendaries', 'Légendaires'], ['rares', 'Rares'],
   ['lineages', 'Lignées'], ['achievements', 'Succès'], ['copies', 'Cartes'], ['recent', '30 jours'],
 ]
-// Sur un écran étroit, seules ces colonnes restent visibles ; les autres se déplient au toucher.
-// Une espèce choisie prend la place de Shiny : à 390 px, trois colonnes chiffrées débordent.
-const PRIMARY = computed(() => new Set(speciesId.value ? ['species'] : ['species', 'shinySpecies']))
+// Deux mesures à la fois, pas huit : les espèces, qui font le rang, et celle qu'on regarde.
+// Une espèce choisie ou un tri prend la place de Shiny ; le reste se déplie ligne par ligne.
+const PRIMARY = computed(() => {
+  if (speciesId.value) return new Set(['species'])
+  const tri = sort.value?.key
+  return new Set(['species', tri && tri !== 'species' ? tri : 'shinySpecies'])
+})
 // Absent tant que la base ne compte pas les succès : un tiret, pas un faux zéro.
 const cell = (p, key) => p[key] ?? '—'
 // Repéré par le rang, pas par le login : deux comptes sans `user_name` s'appellent tous deux
@@ -52,6 +56,10 @@ function sortBy(key) {
     ? { key, dir: sort.value.dir === 'desc' ? 'asc' : 'desc' }
     : { key, dir: 'desc' }
 }
+const tri = computed({
+  get: () => (sort.value && sort.value.key !== PICK ? sort.value.key : ''),
+  set: (key) => { sort.value = key ? { key, dir: 'desc' } : null },
+})
 const ariaSort = (key) => (sort.value?.key === key ? (sort.value.dir === 'desc' ? 'descending' : 'ascending') : 'none')
 
 function pickSpecies(id) {
@@ -74,10 +82,6 @@ const columnCount = computed(() => 2 + COLUMNS.length + (speciesId.value ? 1 : 0
 
 <template>
   <div class="sect">
-    <div class="eyebrow sect-h">
-      <span>Collection</span>
-      <span v-if="players.length" class="mono" style="font-size:11px;color:var(--fg-3)">{{ players.length }} joueurs</span>
-    </div>
     <div v-if="loading" class="board-loading">Chargement…</div>
     <div v-else-if="error" class="board-error">
       <p>{{ error }}</p>
@@ -90,6 +94,13 @@ const columnCount = computed(() => 2 + COLUMNS.length + (speciesId.value ? 1 : 0
     <template v-else>
     <div class="toolbar board-toolbar">
       <SpeciesPicker placeholder="Classer sur une espèce" @select="pickSpecies" />
+      <label class="board-tri">
+        Trier par
+        <select v-model="tri">
+          <option value="">Classement</option>
+          <option v-for="[key, label] in COLUMNS" :key="key" :value="key">{{ label }}</option>
+        </select>
+      </label>
       <label v-if="speciesId" class="filter-chip board-owners" :class="{ active: onlyOwners }">
         <input v-model="onlyOwners" type="checkbox" class="sr-only">
         Seulement ceux qui en ont
@@ -137,8 +148,8 @@ const columnCount = computed(() => 2 + COLUMNS.length + (speciesId.value ? 1 : 0
               {{ cell(p, key) }}
             </td>
           </tr>
-          <!-- Les colonnes masquées en étroit, avec leur libellé : des nombres seuls, sans
-               en-tête au-dessus, ne se liraient pas. Rendue partout, visible seulement en étroit. -->
+          <!-- Les colonnes masquées, avec leur libellé : des nombres seuls, sans en-tête
+               au-dessus, ne se liraient pas. -->
           <tr v-if="expanded === p.rank" class="board-detail" :class="{ me: p.isMe }">
             <td :colspan="columnCount">
               <span v-for="[key, label] in COLUMNS.filter(([k]) => !PRIMARY.has(k))" :key="key" class="board-detail-item">

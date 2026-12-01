@@ -539,12 +539,66 @@
   .species-picker-item .board-dot{margin-right:0}
   .board-detail{display:none}
   .board-detail td{text-align:left;padding-top:4px;color:var(--fg-3);font-size:12px;white-space:normal}
-  /* Avec la barre latérale, le tableau complet ne tient plus sous 1 180 px : les colonnes
-     secondaires se replient dans la ligne de détail, comme en mobile. */
-  @media (max-width:1180px){
-    .board-table .secondary{display:none}
-    .board-table tbody tr{cursor:pointer}
-    .board-detail{display:table-row}
+  /* Deux mesures affichées, les autres dans la ligne de détail, à toutes les largeurs. */
+  .board-table .secondary{display:none}
+  .board-table tbody tr{cursor:pointer}
+  .board-table.podium-suite tbody tr{cursor:default}
+  .board-detail{display:table-row}
+  .board-tri{display:inline-flex;align-items:center;gap:10px;font-size:13px;color:var(--fg-2)}
+  .board-tri select{font:inherit;font-weight:600;color:var(--fg);background:var(--surface);border:1px solid var(--line-strong);border-radius:999px;padding:9px 14px;cursor:pointer}
+  .board-tri select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+  .missing-plus{margin-top:22px}
+
+  /* Le podium de la saison : trois marches éclairées d'en haut, la première au centre. */
+  .podium-scene{display:grid;grid-template-columns:minmax(0,720px) minmax(0,1fr);gap:28px 48px;align-items:center;margin:28px 0 36px}
+  .podium-enjeu{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
+  @media (max-width:1100px){
+    .podium-scene{grid-template-columns:minmax(0,1fr)}
+    .podium-enjeu{flex-direction:row;align-items:center;gap:18px}
+  }
+  .podium-enjeu .sbadge{flex-shrink:0}
+  .podium-enjeu p{margin:0;max-width:44ch;color:var(--fg-2);font-size:14px;line-height:1.5}
+  .podium-enjeu b{display:block;font-family:var(--f-title);font-weight:400;font-size:20px;color:var(--fg-title);margin-bottom:2px}
+  .podium{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;max-width:720px}
+  .podium-marche{display:flex;flex-direction:column;min-width:0}
+  .podium-joueur{display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 6px 16px;background:none;border:0;color:inherit;font:inherit;text-align:center;min-width:0}
+  button.podium-joueur{cursor:pointer}
+  button.podium-joueur:hover .podium-nom{color:var(--gold)}
+  button.podium-joueur:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:10px}
+  .podium-avatar{width:64px;height:64px;border-radius:50%;object-fit:cover;background:var(--surface-hi);border:1px solid var(--line-gold);
+    display:grid;place-items:center;font-family:var(--f-title);font-size:24px;color:var(--fg-2)}
+  .rang-1 .podium-avatar{width:88px;height:88px;border:2px solid var(--gold)}
+  .podium-nom{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:15px;color:var(--fg)}
+  .podium-nom i{font-style:normal;font-weight:400;color:var(--fg-3)}
+  .podium-marche.me .podium-nom{color:var(--gold)}
+  .podium-marche.libre .podium-nom{font-weight:400;color:var(--fg-3)}
+  .podium-points{font-size:13px;color:var(--fg-2)}
+  .podium-points b{font-family:var(--f-title);font-weight:400;font-size:26px;color:var(--fg-title);margin-right:4px}
+  .rang-1 .podium-points b{font-size:36px;color:var(--gold)}
+  .podium-socle{display:flex;justify-content:center;padding-top:14px;border-radius:8px 8px 0 0;border:1px solid var(--line);border-bottom:0;
+    background:linear-gradient(180deg,var(--surface-hi),var(--surface) 55%,transparent);
+    font-family:var(--f-title);font-weight:300;font-size:22px;color:var(--fg-3);height:84px}
+  .rang-1 .podium-socle{height:128px;border-color:var(--line-gold);color:var(--gold);font-size:30px}
+  .rang-3 .podium-socle{height:56px}
+  .podium-suite{max-width:720px}
+  .podium-note{margin-top:16px}
+  @media (max-width:700px){
+    .podium{gap:6px}
+    .podium-avatar{width:48px;height:48px}
+    .rang-1 .podium-avatar{width:64px;height:64px}
+    .podium-nom{font-size:13px}
+    .podium-points b{display:block;margin:0}
+  }
+
+  .passees{list-style:none;margin:0;padding:0;max-width:720px}
+  .passee{display:grid;grid-template-columns:52px minmax(120px,180px) 1fr;align-items:center;gap:8px 18px;padding:14px 0;border-top:1px solid var(--line)}
+  .passee-nom{font-family:var(--f-title);font-weight:400;font-size:18px;color:var(--fg-title)}
+  .passee-podium{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 22px;font-size:14px;color:var(--fg)}
+  .passee-podium .me{color:var(--gold);font-weight:700}
+  .passee-rang{font-family:var(--f-data);font-size:12px;color:var(--fg-3);margin-right:6px}
+  @media (max-width:700px){
+    .passee{grid-template-columns:52px 1fr}
+    .passee-podium{grid-column:1 / -1}
   }
   .board-detail-item{display:inline-block;margin-right:14px}
   .board-detail-item b{color:var(--fg)}

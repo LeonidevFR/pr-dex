@@ -54,6 +54,8 @@ describe('parseRoute', () => {
   // Seuls la collection et le profil portent un paramètre : `/arena/quelquechose` n'a pas de sens.
   it('lit l’onglet de la boutique, et ignore un onglet inconnu', () => {
     expect(parseRoute('/shop/revente', '/')).toEqual({ name: 'shop', param: 'revente' })
+    expect(parseRoute('/classements/collection', '/')).toEqual({ name: 'classements', param: 'collection' })
+    expect(parseRoute('/classements/revente', '/')).toEqual({ name: 'classements', param: null })
     expect(parseRoute('/shop/nimporte', '/')).toEqual({ name: 'shop', param: null })
   })
 
@@ -83,7 +85,7 @@ describe('routePath', () => {
       { name: 'collection', param: null }, { name: 'collection', param: 25 },
       { name: 'duels', param: null }, { name: 'shop', param: null },
       { name: 'profile', param: null }, { name: 'profile', param: 'marion' },
-      { name: 'classements', param: null },
+      { name: 'classements', param: null }, { name: 'classements', param: 'collection' },
     ]
     for (const r of routes) expect(parseRoute(routePath(r, '/pr-dex/'), '/pr-dex/')).toEqual(r)
   })

@@ -1,10 +1,11 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import SeasonBoard from './SeasonBoard.vue'
+import PastSeasons from './PastSeasons.vue'
 import TeamBoard from './TeamBoard.vue'
 import { rankPlayers, teamTotals } from '../lib/leaderboard.js'
 import { useLeaderboardRows } from '../composables/useLeaderboardRows.js'
-import { seasonBounds, seasonLabel } from '../../shared/arena-economy.js'
+import { daysLeftInSeason, seasonBounds, seasonLabel } from '../../shared/arena-economy.js'
 import { DEX, TIER_VAR } from '../../shared/species.js'
 import { spriteUrl } from '../lib/sprites.js'
 
@@ -19,18 +20,31 @@ const props = defineProps({
   season: { type: String, default: '' },
   /** Faux avant le 1er décembre : il n'y a alors qu'un classement à montrer. */
   arenaOpen: { type: Boolean, default: false },
+  /** Les saisons closes, avec leur podium. */
+  seasons: { type: Array, default: () => [] },
+  /** L'onglet ouvert : `saison` ou `collection`. Sans arène, il n'y a que la collection. */
+  tab: { type: String, default: 'saison' },
 })
-defineEmits(['profile', 'me'])
+defineEmits(['profile', 'me', 'tab'])
+
+const ONGLETS = [['saison', 'Saison'], ['collection', 'Collection']]
+const onglet = computed(() => (props.arenaOpen ? props.tab : 'collection'))
+const restants = computed(() => (props.season ? daysLeftInSeason(props.season) : 0))
+const passees = computed(() => [...props.seasons].sort((a, b) => (a.season < b.season ? 1 : -1)))
+
+// Plusieurs dizaines de silhouettes poussaient tout le reste hors de l'écran : une rangée
+// suffit à dire ce qui manque, le reste se déplie.
+const APERCU = 7
+const toutes = ref(false)
 
 /**
- * Les classements, sur un écran.
+ * Les classements : les mêmes personnes, sur deux mesures.
  *
- * Il y en avait deux, dans deux onglets : l'équipe d'un côté, la saison de l'autre, au second
- * niveau sous « Arène ». Or ce sont les MÊMES dix personnes classées sur deux mesures — ce
- * qu'on a collectionné, et ce qu'on a gagné en duel. Les séparer obligeait à chercher dans
- * deux quartiers pour répondre à une seule question : où j'en suis par rapport aux autres.
+ * Elles ont partagé une seule page, la saison rangée sous les statistiques de collection. Les
+ * points de duel repartent de zéro tous les deux mois et ne concernent que ceux qui jouent : ils
+ * ont leur onglet, ouvert par défaut, sans quitter le lieu où l'on vient se comparer.
  *
- * Tant que l'arène est fermée il n'y a qu'une mesure, et la page n'annonce donc qu'elle.
+ * Tant que l'arène est fermée il n'y a qu'une mesure, et la page n'a donc pas d'onglets.
  */
 
 /**
@@ -61,56 +75,60 @@ const totals = computed(() => (rows.value ? teamTotals(rows.value, props.today) 
     <div class="view-head">
       <div>
         <h1 class="view-title">Classements</h1>
-        <p v-if="arenaOpen" class="muted" style="margin-top:10px">
-          Deux tableaux : les espèces trouvées depuis le début, puis les points gagnés en duel
-          pendant la saison en cours.
-        </p>
       </div>
-      <div v-if="totals" class="view-totals">
+      <div v-if="onglet === 'saison'" class="view-totals">
+        <div data-total="season"><div class="eyebrow">En cours</div><div class="view-num gold">{{ seasonLabel(season) }}</div></div>
+        <div data-total="days"><div class="eyebrow">Jour{{ restants > 1 ? 's' : '' }} restant{{ restants > 1 ? 's' : '' }}</div><div class="view-num">{{ restants }}</div></div>
+      </div>
+      <div v-else-if="totals" class="view-totals">
         <div data-total="collective"><div class="eyebrow">Pokédex collectif</div><div class="view-num">{{ totals.collective }} <small>/ 151</small></div></div>
         <div data-total="opened"><div class="eyebrow">Cartes retournées</div><div class="view-num">{{ totals.opened }}</div></div>
         <div data-total="shiny"><div class="eyebrow">Shiny</div><div class="view-num gold">{{ totals.shiny }} <small>/ 151</small></div></div>
       </div>
     </div>
 
-    <div v-if="bandeau" class="season-banner" role="status">
-      <b>{{ bandeau.titre }}</b>
-      <span v-for="p in bandeau.podium" :key="p">{{ p }}</span>
+    <div v-if="arenaOpen" class="onglets" role="tablist">
+      <button
+        v-for="[cle, label] in ONGLETS" :key="cle" class="onglet" role="tab"
+        :class="{ active: onglet === cle }" :aria-selected="onglet === cle" @click="$emit('tab', cle)"
+      >
+        {{ label }}
+      </button>
     </div>
 
-    <!--
-      La collection d'abord : c'est la mesure qui existe depuis juillet, celle que le travail
-      remplit tout seul. Les points de la saison viennent ensuite — ils ne comptent que pour qui
-      joue, et ils repartent de zéro tous les deux mois.
-    -->
-    <TeamBoard :players="players" :loading="loading" :error="error" @retry="load" />
+    <template v-if="onglet === 'saison'">
+      <div v-if="bandeau" class="season-banner" role="status">
+        <b>{{ bandeau.titre }}</b>
+        <span v-for="p in bandeau.podium" :key="p">{{ p }}</span>
+      </div>
+      <SeasonBoard
+        :leaderboard="leaderboard" :user-id="userId" :season="season"
+        @profile="$emit('profile', $event)" @me="$emit('me')"
+      />
+      <PastSeasons :client="client" :seasons="passees" :user-id="userId" />
+    </template>
 
-    <SeasonBoard
-      v-if="arenaOpen"
-      :leaderboard="leaderboard" :user-id="userId"
-      @profile="$emit('profile', $event)" @me="$emit('me')"
-    />
-    <p v-if="arenaOpen && season" class="muted">
-      Les points sont ceux de la <b>{{ seasonLabel(season) }}</b>, et d’elle seule : une saison
-      close garde son podium, pas ses points.
-    </p>
+    <template v-else>
+      <TeamBoard :players="players" :loading="loading" :error="error" @retry="load" />
 
-    <!-- En dernier, après les deux classements : c'est un objectif d'équipe, pas un score.
-         Ce que personne n'a encore vu. Pas de spoiler : la grille de chacun montre déjà les
-         151 silhouettes, celle-ci ne dit que lesquelles restent éteintes chez tout le monde. -->
-    <section v-if="totals" class="team-missing" data-section="missing">
-      <div class="eyebrow">Jamais vues par l'équipe</div>
-      <h2 v-if="totals.missing.length" class="team-missing-title">
-        {{ totals.missing.length }} espèce{{ totals.missing.length > 1 ? 's' : '' }} que personne n'a encore vue{{ totals.missing.length > 1 ? 's' : '' }}
-      </h2>
-      <h2 v-else class="team-missing-title">Rien. L'équipe a vu les 151.</h2>
-      <ul v-if="totals.missing.length" class="missing-grid">
-        <li v-for="id in totals.missing" :key="id" class="missing-item">
-          <img :src="spriteUrl(id)" alt="" loading="lazy">
-          <span class="missing-no mono">{{ String(id).padStart(3, '0') }}</span>
-          <span class="missing-name"><span class="board-dot" :style="{ background: TIER_VAR[DEX[id].tier] }"></span>{{ DEX[id].name }}</span>
-        </li>
-      </ul>
-    </section>
+      <!-- Un objectif d'équipe, pas un score. Pas de spoiler : la grille de chacun montre déjà
+           les 151 silhouettes, celle-ci ne dit que lesquelles restent éteintes chez tout le monde. -->
+      <section v-if="totals" class="team-missing" data-section="missing">
+        <h2 v-if="totals.missing.length" class="team-missing-title">
+          {{ totals.missing.length }} espèce{{ totals.missing.length > 1 ? 's' : '' }} que personne n'a encore vue{{ totals.missing.length > 1 ? 's' : '' }}
+        </h2>
+        <h2 v-else class="team-missing-title">L'équipe a vu les 151 espèces.</h2>
+        <ul v-if="totals.missing.length" class="missing-grid">
+          <li v-for="id in (toutes ? totals.missing : totals.missing.slice(0, APERCU))" :key="id" class="missing-item">
+            <img :src="spriteUrl(id)" alt="" loading="lazy">
+            <span class="missing-no mono">{{ String(id).padStart(3, '0') }}</span>
+            <span class="missing-name"><span class="board-dot" :style="{ background: TIER_VAR[DEX[id].tier] }"></span>{{ DEX[id].name }}</span>
+          </li>
+        </ul>
+        <button v-if="totals.missing.length > APERCU" class="btn-ghost missing-plus" :aria-expanded="toutes" @click="toutes = !toutes">
+          {{ toutes ? 'Replier' : `Voir les ${totals.missing.length} espèces` }}
+        </button>
+      </section>
+    </template>
   </section>
 </template>

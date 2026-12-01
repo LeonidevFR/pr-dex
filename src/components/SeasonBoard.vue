@@ -1,22 +1,29 @@
 <script setup>
 import { computed } from 'vue'
-import { REWARD } from '../../shared/arena-economy.js'
+import SeasonBadge from './SeasonBadge.vue'
+import { REWARD, seasonLabel } from '../../shared/arena-economy.js'
 
 const props = defineProps({
   /** Le classement de la saison en cours : `{ user_id, slug, login, avatar_url, points, rank }`. */
   leaderboard: { type: Array, default: () => [] },
   userId: { type: String, default: '' },
+  season: { type: String, default: '' },
 })
 defineEmits(['profile', 'me'])
 
 /**
- * Le classement de la saison.
+ * La saison en cours : trois marches, puis ceux qui les visent.
  *
- * Il vivait dans un écran « Saison » avec le badge en jeu, le barème et l'étagère des podiums —
- * quatre choses qui ne se regardent pas au même moment. Le classement se compare aux autres, le
- * reste se regarde seul. Il tient donc ici, à côté du classement d'équipe, et les trois autres
- * blocs sont partis là où l'on en a besoin.
+ * Le badge est posé au-dessus des marches parce que c'est lui qu'on joue : les trois premiers
+ * l'emportent à la clôture, et les points, eux, repartent de zéro.
  */
+// La première marche au centre, comme sur un vrai podium : deuxième, premier, troisième.
+const marches = computed(() => [2, 1, 3].map((rank) => ({
+  rank, joueur: props.leaderboard.find((l) => l.rank === rank) ?? null,
+})))
+const suite = computed(() => props.leaderboard.filter((l) => l.rank > 3))
+const ordinal = (n) => (n === 1 ? '1er' : `${n}e`)
+
 const moi = computed(() => props.leaderboard.find((l) => l.user_id === props.userId) ?? null)
 
 /**
@@ -34,67 +41,84 @@ const retard = computed(() => {
 
 <template>
   <div class="sect">
-    <div class="eyebrow sect-h">
-      <span>Saison en cours</span>
-      <span class="mono" style="font-size:11px;color:var(--fg-3)">{{ leaderboard.length }} joueurs</span>
-    </div>
-
     <p v-if="!leaderboard.length" class="muted">
       Personne n’a encore marqué. Le premier duel gagné ouvre le classement.
     </p>
 
-    <!--
-      La même table que le classement d'équipe. Les deux classent les mêmes personnes, sur deux
-      mesures : les résoudre sous deux formes obligeait à réapprendre à lire.
-    -->
-    <table v-else class="board-table">
-      <thead>
-        <tr>
-          <th class="board-rank">Rang</th>
-          <th class="board-who">Joueur</th>
-          <th>Points</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr
-          v-for="l in leaderboard" :key="l.user_id"
-          :class="{ me: l.user_id === userId, podium: l.rank <= 3 }"
+    <template v-else>
+      <div class="podium-scene">
+      <ol class="podium">
+        <li
+          v-for="m in marches" :key="m.rank" class="podium-marche"
+          :class="[`rang-${m.rank}`, { me: m.joueur?.user_id === userId, libre: !m.joueur }]"
         >
-          <td class="board-rank">{{ l.rank }}</td>
-          <td class="board-who">
-            <!--
-              L'identité GitHub, avatar compris, exactement comme au classement d'équipe : on se
-              reconnaît sous le nom qu'on porte partout ailleurs. `slug` adresse la fiche, `login`
-              la nomme : les deux coïncident pour un dev, et diffèrent pour un testeur venu de
-              Slack, dont l'URL porte l'identifiant de membre.
+          <!--
+            `slug` adresse la fiche, `login` la nomme : les deux coïncident pour un dev, et
+            diffèrent pour un testeur venu de Slack. Sa propre marche mène à « Ma fiche », pas à
+            /profile/soi : cette page-là est la vue d'un tiers.
+          -->
+          <component
+            :is="m.joueur?.slug ? 'button' : 'div'" class="podium-joueur" :class="{ 'podium-voir': m.joueur?.slug }"
+            :title="m.joueur?.slug ? (m.joueur.user_id === userId ? 'Voir ta fiche' : `Voir la fiche de ${m.joueur.login}`) : null"
+            @click="m.joueur?.slug && $emit(m.joueur.user_id === userId ? 'me' : 'profile', m.joueur.slug)"
+          >
+            <template v-if="m.joueur">
+              <img v-if="m.joueur.avatar_url" class="podium-avatar" :src="m.joueur.avatar_url" alt="">
+              <span v-else class="podium-avatar">{{ (m.joueur.login ?? '?')[0].toUpperCase() }}</span>
+              <span class="podium-nom">{{ m.joueur.login ?? 'inconnu' }}<i v-if="m.joueur.user_id === userId"> · toi</i></span>
+              <span class="podium-points"><b>{{ m.joueur.points }}</b> points</span>
+            </template>
+            <span v-else class="podium-nom">Marche libre</span>
+          </component>
+          <div class="podium-socle"><span>{{ ordinal(m.rank) }}</span></div>
+        </li>
+      </ol>
+      <div class="podium-enjeu">
+        <SeasonBadge v-if="season" :season="season" :rank="0" :size="72" />
+        <p>
+          <b>Le badge de la {{ seasonLabel(season) }}</b>
+          Les trois premiers l’emportent à la clôture. Une saison ne se rejoue pas.
+        </p>
+      </div>
+      </div>
 
-              Sa propre ligne mène à « Ma fiche », pas à /profile/soi : cette page-là est la vue
-              d'un tiers, elle montrerait ses propres chiffres amputés de ce qu'elle ne publie pas.
-            -->
-            <component
-              :is="l.slug ? 'button' : 'span'" class="board-who-in"
-              :class="{ 'saison-voir': l.slug }"
-              :title="l.slug ? (l.user_id === userId ? 'Voir ta fiche' : `Voir la fiche de ${l.login}`) : null"
-              @click="l.slug && $emit(l.user_id === userId ? 'me' : 'profile', l.slug)"
-            >
-              <img v-if="l.avatar_url" class="board-avatar" :src="l.avatar_url" alt="">
-              <span v-else class="board-avatar">{{ (l.login ?? '?')[0].toUpperCase() }}</span>
-              <span class="board-login">{{ l.login ?? 'inconnu' }}</span>
-            </component>
-          </td>
-          <td class="lead">{{ l.points }}</td>
-        </tr>
-      </tbody>
-    </table>
+      <table v-if="suite.length" class="board-table podium-suite">
+        <thead>
+          <tr>
+            <th class="board-rank">Rang</th>
+            <th class="board-who">Joueur</th>
+            <th>Points</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="l in suite" :key="l.user_id" :class="{ me: l.user_id === userId }">
+            <td class="board-rank">{{ l.rank }}</td>
+            <td class="board-who">
+              <component
+                :is="l.slug ? 'button' : 'span'" class="board-who-in"
+                :class="{ 'saison-voir': l.slug }"
+                :title="l.slug ? (l.user_id === userId ? 'Voir ta fiche' : `Voir la fiche de ${l.login}`) : null"
+                @click="l.slug && $emit(l.user_id === userId ? 'me' : 'profile', l.slug)"
+              >
+                <img v-if="l.avatar_url" class="board-avatar" :src="l.avatar_url" alt="">
+                <span v-else class="board-avatar">{{ (l.login ?? '?')[0].toUpperCase() }}</span>
+                <span class="board-login">{{ l.login ?? 'inconnu' }}</span>
+              </component>
+            </td>
+            <td class="lead">{{ l.points }}</td>
+          </tr>
+        </tbody>
+      </table>
 
-    <!-- Ce qu'il reste à faire, et non seulement où l'on est. -->
-    <p v-if="retard" class="muted" style="margin-top:12px">
-      Il te manque <b>{{ retard }} point{{ retard > 1 ? 's' : '' }}</b> pour la troisième
-      marche. Un duel gagné sur un enjeu rare en rapporte {{ REWARD.r.points }}.
-    </p>
-    <p v-else-if="moi && moi.rank <= 3" class="muted" style="margin-top:12px">
-      Tu es sur le podium. Rien n’est acquis avant la clôture : les points continuent de
-      bouger jusqu’au dernier jour.
-    </p>
+      <!-- Ce qu'il reste à faire, et non seulement où l'on est. -->
+      <p v-if="retard" class="muted podium-note">
+        Il te manque <b>{{ retard }} point{{ retard > 1 ? 's' : '' }}</b> pour la troisième
+        marche. Un duel gagné sur un enjeu rare en rapporte {{ REWARD.r.points }}.
+      </p>
+      <p v-else-if="moi && moi.rank <= 3" class="muted podium-note">
+        Tu es sur le podium. Rien n’est acquis avant la clôture : les points continuent de
+        bouger jusqu’au dernier jour.
+      </p>
+    </template>
   </div>
 </template>

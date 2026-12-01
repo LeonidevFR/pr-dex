@@ -14,10 +14,7 @@ const monter = (props = {}) => mount(SeasonBoard, {
   props: { leaderboard: CLASSEMENT, userId: MOI, ...props },
 })
 
-/**
- * Le classement de la saison, sorti de l'écran « Saison » pour tenir à côté de celui d'équipe :
- * ce sont les mêmes personnes, sur deux mesures.
- */
+/** La saison en cours : un podium pour les trois premiers, un tableau pour ceux qui les visent. */
 describe('SeasonBoard', () => {
   // Le nom affiché est le login GitHub ; l'avatar le suit, comme au classement d'équipe.
   it('situe le joueur dans le classement, sous son identité GitHub', () => {
@@ -43,8 +40,20 @@ describe('SeasonBoard', () => {
   // Un nom qu'on regarde depuis des semaines mérite de mener quelque part.
   it('emmène à la fiche du joueur cliqué, adressée par son login', async () => {
     const w = monter()
-    await w.findAll('.saison-voir')[0].trigger('click')
+    await w.find('.rang-1 .podium-voir').trigger('click')
     expect(w.emitted('profile')[0]).toEqual(['marion-g'])
+  })
+
+  it('pose les trois premiers sur les marches, le premier au centre, et les suivants en tableau', () => {
+    const w = monter({ season: '2026-S6' })
+    expect(w.findAll('.podium-marche').map((m) => m.find('.podium-nom').text())).toEqual(['thomas-k', 'marion-g', 'sarah-b'])
+    expect(w.findAll('.board-table tbody tr')).toHaveLength(1)
+  })
+
+  it('laisse libre une marche que personne n’occupe encore', () => {
+    const w = monter({ leaderboard: CLASSEMENT.slice(0, 2) })
+    expect(w.find('.rang-3').text()).toContain('Marche libre')
+    expect(w.find('.board-table').exists()).toBe(false)
   })
 
   /**
