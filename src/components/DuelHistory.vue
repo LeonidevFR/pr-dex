@@ -16,6 +16,8 @@ const props = defineProps({
 })
 
 const PAGE = 20
+// Les derniers duels d'abord : la page sert à jouer, et l'historique complet se demande.
+const APERCU = 5
 const ISSUES = [['tous', 'Tous'], ['gagnes', 'Gagnés'], ['perdus', 'Perdus']]
 const ADVERSAIRES = [['tous', 'Tous'], ['joueur', 'Joueurs'], ['ordinateur', 'Ordinateur']]
 
@@ -37,7 +39,7 @@ async function lire(depuis) {
   erreur.value = false
   try {
     const page = await props.load({
-      userId: props.userId, offset: depuis, limit: PAGE, issue: issue.value, adversaire: adversaire.value,
+      userId: props.userId, offset: depuis, limit: depuis ? PAGE : APERCU, issue: issue.value, adversaire: adversaire.value,
     })
     if (n !== lecture) return
     duels.value = depuis ? [...duels.value, ...page.duels] : page.duels
