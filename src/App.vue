@@ -779,7 +779,7 @@ useKeyboardNav({
   <div v-if="!connected && restoring" class="booting" aria-busy="true"></div>
   <ConnectScreen
     v-else-if="!connected"
-    :error="connectError" :busy="connecting"
+    :error="connectError" :busy="connecting" :account-error="authError"
     @connect="signIn"
   />
 

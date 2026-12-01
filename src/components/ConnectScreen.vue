@@ -1,11 +1,13 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import PokeCard from './PokeCard.vue'
 import NoticeToast from './NoticeToast.vue'
 
 const props = defineProps({
   error: { type: String, default: null }, // 'offline' | 'server'
   busy: { type: Boolean, default: false },
+  // Refus revenu de Supabase Auth dans l'URL : `{ code, description }`, cf. `readAuthError`.
+  accountError: { type: Object, default: null },
 })
 const emit = defineEmits(['connect'])
 
@@ -19,6 +21,12 @@ const ERREURS = {
   offline: ['Pas de réseau.', 'Impossible de joindre GitHub ou Supabase. Vérifie ta connexion et réessaie.'],
   server: ['Service indisponible.', 'Ce n’est pas ton compte. Réessaie dans un moment.'],
 }
+// Un compte ne se crée que par le Slack de Guest Suite (hook « Before User Created ») : une
+// première connexion par GitHub revient ici refusée. `access_denied` est l'abandon du joueur sur
+// la page de GitHub ou de Slack, rien à expliquer.
+ERREURS.refused = ['Accès réservé à l’équipe.', 'La première connexion passe par le Slack de Guest Suite. GitHub se lie ensuite dans les Réglages.']
+const cle = computed(() =>
+  props.error ?? (props.accountError && props.accountError.code !== 'access_denied' ? 'refused' : null))
 const masque = ref(false)
 watch(() => props.error, () => { masque.value = false })
 watch(() => props.busy, (busy) => { if (busy) masque.value = false })
@@ -41,7 +49,7 @@ watch(() => props.busy, (busy) => { if (busy) masque.value = false })
         <button class="btn-ghost btn-slack" :disabled="busy" @click="emit('connect', 'slack_oidc')">
           Se connecter avec Slack
         </button>
-        <span class="muted">Pas de compte GitHub ? Slack suffit pour le monkey-testing.</span>
+        <span class="muted">Première connexion ? Passe par Slack, puis lie GitHub dans les Réglages.</span>
       </div>
     </div>
 
@@ -55,8 +63,8 @@ watch(() => props.busy, (busy) => { if (busy) masque.value = false })
 
     <div class="toast-pile">
       <NoticeToast
-        :title="error && !masque ? (ERREURS[error] ?? ERREURS.server)[0] : null"
-        :message="error && !masque ? (ERREURS[error] ?? ERREURS.server)[1] : null"
+        :title="cle && !masque ? (ERREURS[cle] ?? ERREURS.server)[0] : null"
+        :message="cle && !masque ? (ERREURS[cle] ?? ERREURS.server)[1] : null"
         @dismiss="masque = true"
       />
     </div>

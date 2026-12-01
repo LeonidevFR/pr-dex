@@ -3,9 +3,11 @@
 // quand elle ne trouvait rien, et le joueur rechargeait la page en boucle.
 //
 // Même jeton que `trigger-catch` (`CATCH_DISPATCH_TOKEN`, « Actions: Read and write » sur
-// pr-dex-data) : la lecture des runs fait partie de ce droit. Le JWT du joueur est vérifié par
-// la plateforme, comme pour `trigger-catch`.
+// pr-dex-data) : la lecture des runs fait partie de ce droit. Réservée aux joueurs connectés,
+// comme `trigger-catch` : la clé `anon` seule est refusée par `callerId`.
 
+import { createClient } from 'npm:@supabase/supabase-js@2'
+import { callerId } from '../_shared/caller.js'
 import { runStatus } from '../_shared/runStatus.js'
 
 const GITHUB_OWNER = 'LeonidevFR'
@@ -30,6 +32,9 @@ Deno.serve(async (req) => {
 
   const token = Deno.env.get('CATCH_DISPATCH_TOKEN')
   if (!token) return json({ error: 'server misconfigured' }, 500)
+
+  const supabase = createClient(Deno.env.get('SUPABASE_URL'), Deno.env.get('SUPABASE_ANON_KEY'))
+  if (!(await callerId(req, (jwt) => supabase.auth.getUser(jwt)))) return json({ error: 'unauthorized' }, 401)
 
   let since
   try {

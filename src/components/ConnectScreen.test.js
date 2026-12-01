@@ -22,8 +22,17 @@ describe('ConnectScreen', () => {
     expect(mountConnect({ busy: true }).find('.btn-slack').attributes('disabled')).toBeDefined()
   })
 
-  it('dit que Slack sert à ceux qui n’ont pas GitHub', () => {
-    expect(mountConnect().text()).toContain('monkey-testing')
+  it('dit que la première connexion passe par Slack', () => {
+    expect(mountConnect().text()).toContain('Première connexion ? Passe par Slack')
+  })
+
+  it('explique le refus d’une inscription hors de l’équipe', () => {
+    const w = mountConnect({ accountError: { code: 'unexpected_failure', description: 'réservé' } })
+    expect(w.find('.notice-toast').text()).toContain('Accès réservé à l’équipe')
+  })
+
+  it('ne dit rien quand le joueur abandonne sur la page de GitHub ou de Slack', () => {
+    expect(mountConnect({ accountError: { code: 'access_denied', description: '' } }).find('.notice-toast').exists()).toBe(false)
   })
 
   it.each([

@@ -164,9 +164,11 @@ connecter une fois suffit, le profil se crée tout seul.
 source nous reconnaît**. Une même personne peut relever de plusieurs sources. La connexion
 se fait en OAuth GitHub ou Slack, et chacune prouve du même geste le handle de sa source :
 le login pour `github`, l'identifiant de membre pour `slack`. Seul le workspace Slack de
-Guest Suite crée une identité. Un dev déjà connecté avec GitHub lie son compte Slack depuis
-les Réglages (« Manual linking » doit être activé dans Supabase), et garde une seule
-collection. La contrainte
+Guest Suite crée un compte : le hook « Before User Created » (`hook_before_user_created`,
+`20261201150000_acces_reserve_equipe`) refuse toute autre inscription, GitHub et email compris.
+Un nouveau joueur se connecte donc par Slack, puis lie GitHub depuis les Réglages (« Manual
+linking » doit être activé dans Supabase) et garde une seule collection. Les comptes créés par
+GitHub avant ce hook continuent de se connecter. La contrainte
 `unique (source, handle)` empêche de réclamer le handle de quelqu'un d'autre pour recevoir
 ses captures, et la table est en lecture seule pour les joueurs : personne ne peut changer
 son propre handle ni ses dépôts surveillés depuis le navigateur.

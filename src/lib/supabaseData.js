@@ -80,6 +80,9 @@ export function createSupabaseClient(userId) {
    * Déclenche l'Action `catch.yml` sans attendre qu'elle tourne — la fonction Edge répond
    * dès que GitHub a accepté la mise en file, pas quand la capture est faite. `readCatches`
    * juste après n'aura donc rien de neuf tant que le run n'est pas terminé.
+   *
+   * Rend `{ since }` quand une capture lancée depuis moins d'une minute était encore en cours :
+   * rien n'est relancé, `since` est l'heure de cette capture-là.
    */
   async function triggerCatch() {
     return query(() => supabase.functions.invoke('trigger-catch', { method: 'POST' }))
@@ -97,9 +100,9 @@ export function createSupabaseClient(userId) {
       supabase
         .from('state')
         .update({
+          // `spent` et `evolutions` ne s'écrivent plus : la base les refuse depuis
+          // 20261201150000_acces_reserve_equipe.sql, et le serveur tient les évolutions.
           claimed: state.claimed,
-          spent: state.spent,
-          evolutions: state.evolutions,
           seen_duels: state.seenDuels ?? [],
           seen_seasons: state.seenSeasons ?? [],
           version: version + 1,
