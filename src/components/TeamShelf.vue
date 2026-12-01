@@ -17,7 +17,7 @@ const first = (id) => props.owned[id][0]
   <section class="team-shelf">
     <p class="team-shelf-note">
       <b>{{ count }} sur {{ members.length }} lutin{{ members.length > 1 ? 's' : '' }} de Noël découvert{{ count > 1 ? 's' : '' }}.</b>
-      Édition Noël, du 15 décembre au 6 janvier : une carte sur quinze en cache une de l’équipe, en plus de son Pokémon. Elles sont décoratives : elles ne comptent ni au
+      Édition Noël, du 3 décembre au 6 janvier : une carte sur vingt-cinq en cache une de l’équipe, en plus de son Pokémon. Elles sont décoratives : elles ne comptent ni au
       Pokédex, ni au leaderboard, ni en arène.
     </p>
     <div class="tray team-tray">

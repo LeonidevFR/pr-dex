@@ -3,22 +3,22 @@ import { noelSeasonOf, christmasGift, teamBonus, pickMember, noelStarted, TEAM_O
 
 describe('noelSeasonOf', () => {
   it('rattache décembre et le début de janvier à la même saison', () => {
-    expect(noelSeasonOf('2026-12-15')).toBe(2026)
+    expect(noelSeasonOf('2026-12-03')).toBe(2026)
     expect(noelSeasonOf('2026-12-31')).toBe(2026)
     expect(noelSeasonOf('2027-01-06')).toBe(2026)
   })
 
   it('exclut la veille et le lendemain de la saison', () => {
-    expect(noelSeasonOf('2026-12-14')).toBeNull()
+    expect(noelSeasonOf('2026-12-02')).toBeNull()
     expect(noelSeasonOf('2027-01-07')).toBeNull()
     expect(noelSeasonOf('2026-07-01')).toBeNull()
   })
 })
 
 describe('noelStarted', () => {
-  it('reste fermé avant le 15 décembre 2026, puis ouvert pour de bon', () => {
-    expect(noelStarted('2026-12-14')).toBe(false)
-    expect(noelStarted('2026-12-15')).toBe(true)
+  it('reste fermé avant le 3 décembre 2026, puis ouvert pour de bon', () => {
+    expect(noelStarted('2026-12-02')).toBe(false)
+    expect(noelStarted('2026-12-03')).toBe(true)
     expect(noelStarted('2027-03-01')).toBe(true)
   })
 })

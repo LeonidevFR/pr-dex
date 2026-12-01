@@ -838,7 +838,7 @@ describe('teamRows', () => {
   })
 
   it('ne donne rien hors saison', () => {
-    expect(teamRows(ids.map((id) => row(id, '2026-12-14')), members)).toEqual([])
+    expect(teamRows(ids.map((id) => row(id, '2026-12-02')), members)).toEqual([])
   })
 })
 

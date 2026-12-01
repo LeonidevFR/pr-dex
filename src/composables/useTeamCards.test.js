@@ -47,12 +47,12 @@ describe('useTeamCards', () => {
     expect(ko.gift.value?.key).toBe('noel:2026')
   })
 
-  it('ne lit rien avant le 15 décembre, et lit à partir de ce jour', async () => {
+  it('ne lit rien avant le 3 décembre, et lit à partir de ce jour', async () => {
     let reads = 0
     const c = { readTeam: async () => { reads++; return { members, cards: [] } } }
-    await useTeamCards().load(c, { today: '2026-12-14' })
+    await useTeamCards().load(c, { today: '2026-12-02' })
     expect(reads).toBe(0)
-    await useTeamCards().load(c, { today: '2026-12-15' })
+    await useTeamCards().load(c, { today: '2026-12-03' })
     expect(reads).toBe(1)
   })
 })
