@@ -62,12 +62,18 @@ export function createSupabaseClient(userId) {
     }
   }
 
+  /**
+   * `seenDuels` et `seenSeasons` vivent en base sous `seen_duels` et `seen_seasons`. Lus et
+   * écrits ici colonne par colonne : une clé de l'état sans colonne fait refuser l'écriture
+   * entière par PostgREST, et une colonne non demandée revient vide à chaque chargement.
+   */
   async function readState() {
     const row = await query(() =>
-      supabase.from('state').select('claimed, spent, evolutions, version').eq('user_id', userId).single(),
+      supabase.from('state').select('claimed, spent, evolutions, seen_duels, seen_seasons, version')
+        .eq('user_id', userId).single(),
     )
-    const { version, ...state } = row
-    return { state, blobSha: version }
+    const { version, seen_duels: seenDuels, seen_seasons: seenSeasons, ...state } = row
+    return { state: { ...state, seenDuels: seenDuels ?? [], seenSeasons: seenSeasons ?? [] }, blobSha: version }
   }
 
   /**
@@ -90,7 +96,14 @@ export function createSupabaseClient(userId) {
     const data = await query(() =>
       supabase
         .from('state')
-        .update({ ...state, version: version + 1 })
+        .update({
+          claimed: state.claimed,
+          spent: state.spent,
+          evolutions: state.evolutions,
+          seen_duels: state.seenDuels ?? [],
+          seen_seasons: state.seenSeasons ?? [],
+          version: version + 1,
+        })
         .eq('user_id', userId)
         .eq('version', version)
         .select('version'),

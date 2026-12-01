@@ -1707,7 +1707,9 @@ CREATE TABLE IF NOT EXISTS "public"."state" (
     "claimed" "jsonb" DEFAULT '[]'::"jsonb" NOT NULL,
     "spent" "jsonb" DEFAULT '{}'::"jsonb" NOT NULL,
     "evolutions" "jsonb" DEFAULT '[]'::"jsonb" NOT NULL,
-    "version" integer DEFAULT 0 NOT NULL
+    "version" integer DEFAULT 0 NOT NULL,
+    "seen_duels" "jsonb" DEFAULT '[]'::"jsonb" NOT NULL,
+    "seen_seasons" "jsonb" DEFAULT '[]'::"jsonb" NOT NULL
 );
 
 
