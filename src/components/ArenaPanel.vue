@@ -373,8 +373,8 @@ function take(duelId) {
   -->
   <div class="sect">
     <p class="muted">
-      Le classement, le badge en jeu et ce qui reste à jouer sont sur la page
-      <a :href="routePath({ name: 'classements' })" @click.prevent="emit('navigate', 'classements')">Scores</a>.
+      Le classement, le badge en jeu et ce qui reste à jouer sont dans l’onglet Saison de la page
+      <a :href="routePath({ name: 'classements', param: 'saison' })" @click.prevent="emit('navigate', 'classements', 'saison')">Scores</a>.
     </p>
   </div>
 

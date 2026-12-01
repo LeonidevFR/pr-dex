@@ -18,9 +18,13 @@ defineEmits(['profile', 'me'])
  * l'emportent à la clôture, et les points, eux, repartent de zéro.
  */
 // La première marche au centre, comme sur un vrai podium : deuxième, premier, troisième.
-const marches = computed(() => [2, 1, 3].map((rank) => ({
-  rank, joueur: props.leaderboard.find((l) => l.rank === rank) ?? null,
-})))
+// Des ex aequo partagent leur marche, et la suivante reste vide : deux premiers, pas de deuxième.
+// C'est le rang de la base, celui que la clôture applique aux badges et aux primes.
+const marches = computed(() => [2, 1, 3].map((rank) => {
+  const joueurs = props.leaderboard.filter((l) => l.rank === rank)
+  const prise = !joueurs.length && props.leaderboard.filter((l) => l.rank < rank).length >= rank
+  return { rank, joueurs, prise }
+}))
 const suite = computed(() => props.leaderboard.filter((l) => l.rank > 3))
 const ordinal = (n) => (n === 1 ? '1er' : `${n}e`)
 
@@ -31,7 +35,11 @@ const moi = computed(() => props.leaderboard.find((l) => l.user_id === props.use
  * est ; il ne dit pas ce qu'il reste à faire, et c'est pourtant la seule question qu'on se pose
  * en le regardant.
  */
-const coupe = computed(() => props.leaderboard.find((l) => l.rank === 3)?.points ?? null)
+// Le dernier rang du podium n'est pas toujours le troisième : des ex aequo peuvent le sauter.
+const coupe = computed(() => {
+  const podium = props.leaderboard.filter((l) => l.rank <= 3)
+  return podium.length >= 3 ? Math.min(...podium.map((l) => l.points)) : null
+})
 
 const retard = computed(() => {
   if (!moi.value || !coupe.value || moi.value.rank <= 3) return null
@@ -50,7 +58,7 @@ const retard = computed(() => {
       <ol class="podium">
         <li
           v-for="m in marches" :key="m.rank" class="podium-marche"
-          :class="[`rang-${m.rank}`, { me: m.joueur?.user_id === userId, libre: !m.joueur }]"
+          :class="[`rang-${m.rank}`, { libre: !m.joueurs.length }]"
         >
           <!--
             `slug` adresse la fiche, `login` la nomme : les deux coïncident pour un dev, et
@@ -58,18 +66,19 @@ const retard = computed(() => {
             /profile/soi : cette page-là est la vue d'un tiers.
           -->
           <component
-            :is="m.joueur?.slug ? 'button' : 'div'" class="podium-joueur" :class="{ 'podium-voir': m.joueur?.slug }"
-            :title="m.joueur?.slug ? (m.joueur.user_id === userId ? 'Voir ta fiche' : `Voir la fiche de ${m.joueur.login}`) : null"
-            @click="m.joueur?.slug && $emit(m.joueur.user_id === userId ? 'me' : 'profile', m.joueur.slug)"
+            :is="j.slug ? 'button' : 'div'" v-for="j in m.joueurs" :key="j.user_id"
+            class="podium-joueur" :class="{ 'podium-voir': j.slug, me: j.user_id === userId }"
+            :title="j.slug ? (j.user_id === userId ? 'Voir ta fiche' : `Voir la fiche de ${j.login}`) : null"
+            @click="j.slug && $emit(j.user_id === userId ? 'me' : 'profile', j.slug)"
           >
-            <template v-if="m.joueur">
-              <img v-if="m.joueur.avatar_url" class="podium-avatar" :src="m.joueur.avatar_url" alt="">
-              <span v-else class="podium-avatar">{{ (m.joueur.login ?? '?')[0].toUpperCase() }}</span>
-              <span class="podium-nom">{{ m.joueur.login ?? 'inconnu' }}<i v-if="m.joueur.user_id === userId"> · toi</i></span>
-              <span class="podium-points"><b>{{ m.joueur.points }}</b> points</span>
-            </template>
-            <span v-else class="podium-nom">Marche libre</span>
+            <img v-if="j.avatar_url" class="podium-avatar" :src="j.avatar_url" alt="">
+            <span v-else class="podium-avatar">{{ (j.login ?? '?')[0].toUpperCase() }}</span>
+            <span class="podium-nom">{{ j.login ?? 'inconnu' }}<i v-if="j.user_id === userId"> · toi</i></span>
+            <span class="podium-points"><b>{{ j.points }}</b> points</span>
           </component>
+          <div v-if="!m.joueurs.length" class="podium-joueur">
+            <span class="podium-nom">{{ m.prise ? 'Ex æquo' : 'Marche libre' }}</span>
+          </div>
           <div class="podium-socle"><span>{{ ordinal(m.rank) }}</span></div>
         </li>
       </ol>

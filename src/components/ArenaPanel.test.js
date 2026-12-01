@@ -119,12 +119,12 @@ describe('ArenaPanel', () => {
     expect(w.text()).toContain('Dracaufeu est sur la table')
   })
 
-  it('mène à Scores par un lien', async () => {
+  it('mène à l’onglet Saison de Scores par un lien', async () => {
     const w = monter()
     const lien = w.findAll('a').find((a) => a.text() === 'Scores')
-    expect(lien.attributes('href')).toMatch(/classements$/)
+    expect(lien.attributes('href')).toMatch(/classements\/saison$/)
     await lien.trigger('click')
-    expect(w.emitted('navigate')).toEqual([['classements']])
+    expect(w.emitted('navigate')).toEqual([['classements', 'saison']])
   })
 
   it('dit qu’un défi sans preneur finira contre l’ordinateur', () => {
