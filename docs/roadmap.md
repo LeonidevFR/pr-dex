@@ -8,7 +8,7 @@ dit seulement **quoi, quand et dans quel ordre**.
 | date | lot | où en est-il | spec |
 |---|---|---|---|
 | 1er décembre 2026 | **Arène, saison 1** — duels et leur historique, saisons, profils, boutique de plis (Gen 1), revente | PR #10, à merger **avant** le 1er (SQL d'abord) : l'arène s'ouvre seule le 1er à minuit, heure de Paris, verrouillée en base jusque-là | PR #10 |
-| 15 décembre 2026 → 6 janvier 2027 | **Édition Noël** — cartes équipe, booster du 25 | PR #33, empilée sur #10 | PR #33 |
+| 3 décembre 2026 → 6 janvier 2027 | **Édition Noël** — cartes équipe, booster du 25 | PR #33, empilée sur #10 | PR #33 |
 | 1er février 2027 (saison 2) | **Socle des exemplaires + fusion + objets de la boutique** | arbitré, rien d'implémenté | `spec-fusion-echange.md`, `spec-objets-boutique.md` |
 | 1er février 2027 (saison 2) | **Gen 2** — tirée par les PR et vendue en boutique, son étagère, ses 6 succès | PR #38, brouillon empilé sur #33 | PR #38 |
 | saison 2, après la fusion | **Échange entre joueurs** | arbitré, rien d'implémenté | `spec-fusion-echange.md` |

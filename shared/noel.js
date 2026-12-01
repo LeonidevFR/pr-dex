@@ -6,8 +6,8 @@ import { fnv1a } from './draw.js'
  * succès lisent `catches`, et une carte équipe ne doit compter dans aucun d'eux.
  */
 
-export const TEAM_ODDS = 15
-const SEASON_START = '12-15'
+export const TEAM_ODDS = 25
+const SEASON_START = '12-03'
 const SEASON_END = '01-06'
 const CHRISTMAS = '12-25'
 
@@ -15,7 +15,7 @@ const CHRISTMAS = '12-25'
  * Rien de l'édition ne se montre avant le début de la première saison : ni étagère, ni popup,
  * ni bandeau. Après, l'étagère reste — une collection ne disparaît pas le 7 janvier.
  */
-export const FIRST_SEASON_START = '2026-12-15'
+export const FIRST_SEASON_START = '2026-12-03'
 export const noelStarted = (today) => today >= FIRST_SEASON_START
 
 /** Saison qui contient `date` (`AAAA-MM-JJ`), désignée par l'année de son mois de décembre, ou null. */

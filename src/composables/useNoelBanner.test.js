@@ -4,8 +4,8 @@ import { useNoelBanner } from './useNoelBanner.js'
 
 describe('useNoelBanner', () => {
   it('ne s’affiche que pendant la saison', () => {
-    expect(useNoelBanner({ today: '2026-12-14' }).visible.value).toBe(false)
-    expect(useNoelBanner({ today: '2026-12-15' }).visible.value).toBe(true)
+    expect(useNoelBanner({ today: '2026-12-02' }).visible.value).toBe(false)
+    expect(useNoelBanner({ today: '2026-12-03' }).visible.value).toBe(true)
     expect(useNoelBanner({ today: '2027-01-07' }).visible.value).toBe(false)
   })
 

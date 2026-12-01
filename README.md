@@ -78,7 +78,7 @@ que le dex personnel : un classement ne peut pas contredire le compteur /151 d'u
 
 ## L'édition Noël
 
-Du 15 décembre au 6 janvier, une carte gagnée sur quinze (PR ou monkey-testing) apporte en
+Du 3 décembre au 6 janvier, une carte gagnée sur vingt-cinq (PR ou monkey-testing) apporte en
 plus de son Pokémon une **carte équipe** : un membre de l'équipe, sa photo et une description.
 Chaque joueur reçoit aussi un booster de Noël daté du 25 décembre, offert à partir de ce jour
 et à ouvrir quand il veut ; une popup le lui rappelle à chaque connexion tant qu'il est fermé.
