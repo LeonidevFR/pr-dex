@@ -11,6 +11,8 @@ const props = defineProps({
   isNew: { type: Boolean, default: false },
   // Une carte équipe de Noël attend derrière celle-ci : on l'annonce à la révélation, pas avant.
   bonus: { type: Boolean, default: false },
+  // Faux une fois la fusion ouverte : une carte ne rapporte plus de bonbons.
+  showCandies: { type: Boolean, default: true },
 })
 const emit = defineEmits(['claim', 'next', 'close'])
 
@@ -204,8 +206,8 @@ watch(stage, async (s) => {
           <span v-if="entry.shiny" class="chip shiny-chip"><Sparkle :size="11" fill="currentColor" aria-hidden="true" />Shiny</span>
         </div>
         <div class="reveal-note mono">
-          {{ isNew ? 'Nouveau dans ton Pokédex' : 'Déjà dans ton Pokédex' }} ·
-          +{{ CANDY_PER_CATCH }} bonbons <b>{{ DEX[familyOf(entry.species)].name }}</b>
+          {{ isNew ? 'Nouveau dans ton Pokédex' : 'Déjà dans ton Pokédex' }}<template v-if="showCandies"> ·
+          +{{ CANDY_PER_CATCH }} bonbons <b>{{ DEX[familyOf(entry.species)].name }}</b></template>
         </div>
       </div>
       <div v-if="bonus" class="reveal-gift" role="status">

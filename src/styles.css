@@ -658,6 +658,8 @@
   .specimen-ref.form-down{color:var(--danger)}
   .specimen:disabled{opacity:.45;cursor:default}
   .picker-actions{display:flex;gap:10px;margin-top:16px}
+  /* Une carte shiny cochée pour disparaître dans une fusion : rien ne la distinguait sinon des autres. */
+  .fusion-warn{margin:12px 0 0;color:var(--l-text)}
   .cancel-btn{border:1px solid var(--line-strong);border-radius:999px;background:transparent;color:var(--fg-2);font-family:var(--f-ui);font-weight:700;font-size:12px;letter-spacing:.16em;text-transform:uppercase;padding:14px 22px;cursor:pointer}
   .cancel-btn:hover{color:var(--fg);border-color:var(--line-strong-hi)}
   .muted{color:var(--fg-2);font-size:13px;line-height:1.6}

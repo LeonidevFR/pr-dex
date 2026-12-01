@@ -196,15 +196,15 @@ describe.skipIf(!disponible)('dex_evolve', () => {
 describe.skipIf(!disponible)('parité des lignées', () => {
   it('accorde coût, famille et cibles sur les 251 espèces', async () => {
     const rows = await withDb((c) => c.query(
-      'select species, family, cost, targets from public.species_evo order by species',
+      'select species, family, cost, fusion_n, targets from public.species_evo order by species',
     ).then((r) => r.rows))
 
     expect(rows).toHaveLength(Object.keys(DEX).length)
     for (const r of rows) {
       const s = DEX[r.species]
       const cibles = s.to ? (Array.isArray(s.to) ? s.to : [s.to]) : []
-      expect({ id: r.species, fam: r.family, cost: r.cost, to: r.targets }).toEqual({
-        id: s.id, fam: familyOf(s.id), cost: s.cost ?? null, to: cibles,
+      expect({ id: r.species, fam: r.family, cost: r.cost, fusion: r.fusion_n, to: r.targets }).toEqual({
+        id: s.id, fam: familyOf(s.id), cost: s.cost ?? null, fusion: s.fusion, to: cibles,
       })
     }
   })

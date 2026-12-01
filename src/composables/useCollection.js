@@ -10,7 +10,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o))
  * Porte les effets de bord : chargement, réclamation d'une capture, évolution.
  * Chaque mutation est appliquée en mémoire, écrite, et défaite si l'écriture échoue.
  */
-export function useCollection() {
+export function useCollection({ fusionOuverte = ref(false) } = {}) {
   const catches = ref([])
   const state = ref({ claimed: [], spent: {}, evolutions: [], seenDuels: [] })
   const blobSha = ref(null)
@@ -36,7 +36,20 @@ export function useCollection() {
    */
   const evolutions = ref([])
 
-  const dex = useDex(catches, state, partis, evolutions)
+  /**
+   * Les exemplaires qu'une fusion a consommés aux côtés de son porteur. Le porteur, lui, se lit
+   * dans `evolutions.from_key` comme pour une évolution aux bonbons ; les trois autres n'ont pas
+   * d'autre trace que `stock_exits`.
+   */
+  const fusionnes = ref(new Set())
+
+  const dex = useDex(catches, state, partis, evolutions, { fusionnes, fusionOuverte })
+
+  async function readFusionnes() {
+    if (!client.readExits) return new Set()
+    const rows = await client.readExits()
+    return new Set((rows ?? []).filter((r) => r.reason === 'fusion').map((r) => r.entry_key))
+  }
 
   // Dernier état connu de la base, et mutations affichées mais pas encore écrites. `state`,
   // ce que voit le joueur, se recalcule toujours comme `confirmed` + `queued` : un échec
@@ -64,13 +77,15 @@ export function useCollection() {
     loading.value = true
     error.value = null
     try {
-      const [c, s, evos] = await Promise.all([
+      const [c, s, evos, fus] = await Promise.all([
         client.readCatches(), client.readState(),
         client.readEvolutions ? client.readEvolutions() : [],
+        readFusionnes(),
       ])
       catches.value = c
       adopt(s)
       evolutions.value = evos ?? []
+      fusionnes.value = fus
     } catch (e) {
       error.value = e.kind ?? 'server'
     } finally {
@@ -300,8 +315,44 @@ export function useCollection() {
     }
   }
 
+  /**
+   * Fusionne des exemplaires précis en un de l'évolution. `keys[0]` est le porteur. Comme pour
+   * `evolve`, toute la validation appartient au serveur ; on relit ensuite les évolutions et les
+   * sorties qu'il vient d'écrire.
+   *
+   * Rend l'identifiant de l'évolution, ou `false` si elle a été refusée.
+   */
+  async function fuse(fromId, toId, keys, date) {
+    error.value = null
+    const source = DEX[fromId]
+    if (!source?.to || keys.length !== source.fusion) return false
+    const targets = Array.isArray(source.to) ? source.to : [source.to]
+    if (!targets.includes(toId)) return false
+
+    try {
+      const id = await client.fuse(keys, toId, date)
+      const [evos, fus] = await Promise.all([client.readEvolutions(), readFusionnes()])
+      evolutions.value = evos
+      fusionnes.value = fus
+      return id
+    } catch (e) {
+      // Un exemplaire parti entre-temps (vendu sur un autre appareil, engagé, détruit) : rien à
+      // faire, comme pour une évolution. Le reste est une panne.
+      if (e?.message && /déjà|détruit|engagé|inconnu|autre espèce|demande \d+ exemplaires/.test(e.message)) {
+        try {
+          const [evos, fus] = await Promise.all([client.readEvolutions(), readFusionnes()])
+          evolutions.value = evos
+          fusionnes.value = fus
+        } catch { /* la relecture n'est qu'un rattrapage */ }
+        return false
+      }
+      error.value = e.kind ?? 'server'
+      return false
+    }
+  }
+
   return {
-    catches, state, error, loading, sync, dex, partis, evolutions,
-    load, refresh, dismissSync, claim, evolve, markDuelSeen, markSeasonsSeen,
+    catches, state, error, loading, sync, dex, partis, evolutions, fusionnes,
+    load, refresh, dismissSync, claim, evolve, fuse, markDuelSeen, markSeasonsSeen,
   }
 }

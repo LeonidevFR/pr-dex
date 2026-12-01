@@ -30,7 +30,10 @@ const SEED_HEADER = `-- Généré par scripts/gen-species-info.mjs — ne pas é
 --
 -- Rejouer ces \`grant\` en production est sans effet : ils y sont déjà.
 grant select on public.profiles, public.identities, public.catches, public.state to authenticated;
-grant update on public.identities, public.state to authenticated;
+grant update on public.identities to authenticated;
+-- Sur \`state\`, les seules colonnes que le front écrit : un \`update\` sur toute la table
+-- défaisait la restriction posée par 20261201150000_acces_reserve_equipe.sql.
+grant update (claimed, seen_duels, seen_seasons, version) on public.state to authenticated;
 `
 
 /**
@@ -82,7 +85,7 @@ export function seedSql(statsById) {
    */
   const lignees = Object.values(DEX).map((s) => {
     const cibles = s.to ? (Array.isArray(s.to) ? s.to : [s.to]) : []
-    return `  (${s.id}, ${familyOf(s.id)}, ${s.cost ?? 'null'}, '{${cibles.join(',')}}')`
+    return `  (${s.id}, ${familyOf(s.id)}, ${s.cost ?? 'null'}, ${s.fusion ?? 'null'}, '{${cibles.join(',')}}')`
   }).join(',\n')
 
   return `${SEED_HEADER}\ninsert into public.species_stats (species, stats, tier) values\n` +
@@ -90,9 +93,10 @@ export function seedSql(statsById) {
     'stats = excluded.stats, tier = excluded.tier;\n\n' +
     'insert into public.arena_shop (slug, gen, tier, fresh, price) values\n' +
     `${articles}\non conflict (slug) do update set price = excluded.price;\n\n` +
-    'insert into public.species_evo (species, family, cost, targets) values\n' +
+    'insert into public.species_evo (species, family, cost, fusion_n, targets) values\n' +
     `${lignees}\non conflict (species) do update set ` +
-    'family = excluded.family, cost = excluded.cost, targets = excluded.targets;\n'
+    'family = excluded.family, cost = excluded.cost, fusion_n = excluded.fusion_n, ' +
+    'targets = excluded.targets;\n'
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
