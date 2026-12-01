@@ -31,6 +31,7 @@ import { messageDErreur } from './lib/erreurs.js'
 import { parisDay } from '../shared/battle.js'
 import { arenaIsOpen, FIRST_SEASON } from '../shared/arena-economy.js'
 import { gen2Open } from '../shared/gen2.js'
+import { fusionOpen } from '../shared/fusion.js'
 import { useKeyboardNav } from './composables/useKeyboardNav.js'
 import { useTheme } from './composables/useTheme.js'
 import { useSlackInvite } from './composables/useSlackInvite.js'
@@ -49,7 +50,15 @@ import NoelPopup from './components/NoelPopup.vue'
 import NoelBanner from './components/NoelBanner.vue'
 import { vitrine } from './lib/vitrine.js'
 
-const collection = useCollection()
+/**
+ * La fusion remplace les bonbons le 1er février (`shared/fusion.js`). `?demo&fusion` la montre
+ * avant ; la démo seule, comme pour `&gen2` — sur le site publié, la date reste la seule autorité.
+ */
+const fusionForce = import.meta.env.DEV
+  && new URLSearchParams(location.search).has('demo') && new URLSearchParams(location.search).has('fusion')
+const fusionOuverte = computed(() => fusionOpen(parisDay()) || fusionForce)
+
+const collection = useCollection({ fusionOuverte })
 const achievements = useAchievements()
 const team = useTeamCards()
 const teamRitual = ref(null)
@@ -707,8 +716,13 @@ async function onClaim(key) {
   if (!collection.error.value) achievements.check(nowDay())
 }
 
-async function onEvolve({ from, to, key }) {
-  const shiny = collection.dex.availableEntries(from).find((e) => e.key === key)?.shiny ?? false
+/**
+ * Évolution aux bonbons (`key`, un exemplaire) ou fusion (`keys`, porteur en tête). Les deux
+ * finissent dans la même cérémonie : le joueur obtient une forme évoluée dans les deux cas.
+ */
+async function onEvolve({ from, to, key, keys }) {
+  const porteur = keys ? keys[0] : key
+  const shiny = collection.dex.availableEntries(from).find((e) => e.key === porteur)?.shiny ?? false
   // Figé avant l'écriture, pour la même raison que `ritualIsNew` plus haut : `evolve`
   // inscrit l'espèce cible au dex dès l'appel, donc une lecture après coup la dirait
   // toujours déjà rencontrée. Les bonbons suivent la règle inverse et se lisent au rendu,
@@ -717,7 +731,9 @@ async function onEvolve({ from, to, key }) {
   router.go('collection')
   // Datée à Paris comme tout le reste : en UTC, une évolution faite à 00 h 30 un soir d'été
   // s'inscrivait à la veille, et la fiche affichait une date que le joueur ne reconnaissait pas.
-  const written = await collection.evolve(from, to, key, parisDay())
+  const written = keys
+    ? await collection.fuse(from, to, keys, parisDay())
+    : await collection.evolve(from, to, key, parisDay())
   // L'écriture a échoué, ou n'a rien eu à faire (exemplaire déjà consommé ailleurs,
   // bonbons insuffisants sur l'état frais) : pas de cérémonie pour une évolution qui n'a pas eu lieu.
   if (!written || collection.error.value) return
@@ -848,6 +864,7 @@ useKeyboardNav({
         :copies="collection.dex.copyCount(selected)"
         :candies="collection.dex.candies(selected)"
         :can-evolve="collection.dex.canEvolve(selected)"
+        :fusion-open="fusionOuverte"
         :is-dead-end="collection.dex.isDeadEnd(selected)"
         :caught-ids="caughtIds"
         :arena-credits="arena ? arena.credits.value : 0"
@@ -863,6 +880,7 @@ useKeyboardNav({
       <RitualOverlay
         v-if="ritualEntry" :key="ritualEntry.key" :entry="ritualEntry"
         :remaining="ritualRemaining" :is-new="ritualIsNew" :bonus="ritualBonus"
+        :show-candies="!fusionOuverte"
         @claim="onClaim" @next="nextRitual"
         @close="ritualEntry = null"
       />
@@ -883,7 +901,7 @@ useKeyboardNav({
     <transition name="fade">
       <EvolutionOverlay
         v-if="evoAnim" :from="evoAnim.from" :to="evoAnim.to" :shiny="evoAnim.shiny"
-        :is-new="evoAnim.isNew" :candies="collection.dex.candies(evoAnim.to)" @done="finishEvo"
+        :is-new="evoAnim.isNew" :candies="fusionOuverte ? null : collection.dex.candies(evoAnim.to)" @done="finishEvo"
       />
     </transition>
 

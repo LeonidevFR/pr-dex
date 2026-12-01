@@ -815,3 +815,73 @@ describe('revente depuis la fiche', () => {
       .toContain(`Vendre · ${salePrice(1, 1, true)} ₽`)
   })
 })
+
+/**
+ * Après le 1er février, l'évolution se fait par fusion : le joueur choisit la carte qui évolue,
+ * puis les trois qui la rejoignent. Rien n'est présélectionné à la seconde étape : ce sont des
+ * cartes qui disparaissent.
+ */
+describe('fusion', () => {
+  const quatre = ['a', 'b', 'c', 'd'].map((k) => capture(k, 1))
+  const fusion = (props) => mountSheet({
+    id: 1, entries: quatre, available: quatre, copies: 4, canEvolve: true, fusionOpen: true,
+    caughtIds: new Set([1]), ...props,
+  })
+
+  it('remplace la jauge de bonbons par le compte de cartes', () => {
+    const w = fusion()
+    expect(w.text()).toContain('Fusion')
+    expect(w.find('.candy-nums').text()).toBe('4 / 4 cartes')
+    expect(w.text()).not.toContain('bonbons')
+  })
+
+  it('affiche le prix de la lignée en cartes', () => {
+    expect(fusion().find('.line-cost').text()).toBe('4 cartes')
+  })
+
+  it('émet le porteur en tête puis les cartes cochées', async () => {
+    const w = fusion()
+    await w.find('.evolve-btn').trigger('click')
+    await w.find('.specimen[data-key="github:c"]').trigger('click')
+    await w.find('.evolve-btn').trigger('click')
+
+    const autres = w.findAll('.specimen')
+    expect(autres.map((s) => s.attributes('data-key'))).toEqual(['github:a', 'github:b', 'github:d'])
+    expect(autres.every((s) => s.attributes('aria-pressed') === 'false')).toBe(true)
+    expect(w.find('.evolve-btn').attributes('disabled')).toBeDefined()
+
+    for (const s of autres) await s.trigger('click')
+    await w.find('.evolve-btn').trigger('click')
+    expect(w.emitted('evolve')[0]).toEqual([
+      { from: 1, to: 2, keys: ['github:c', 'github:a', 'github:b', 'github:d'] },
+    ])
+  })
+
+  it('ne laisse pas cocher plus de cartes que la fusion n’en demande', async () => {
+    const cinq = [...quatre, capture('e', 1)]
+    const w = fusion({ entries: cinq, available: cinq, copies: 5 })
+    await w.find('.evolve-btn').trigger('click')
+    await w.find('.evolve-btn').trigger('click')
+    const autres = w.findAll('.specimen')
+    for (const s of autres.slice(0, 3)) await s.trigger('click')
+    expect(autres[3].attributes('disabled')).toBeDefined()
+  })
+
+  it('prévient quand une carte shiny cochée va disparaître', async () => {
+    const avecShiny = [capture('a', 1), capture('b', 1), capture('c', 1, { shiny: true }), capture('d', 1)]
+    const w = fusion({ entries: avecShiny, available: avecShiny })
+    await w.find('.evolve-btn').trigger('click')
+    // Le shiny est présélectionné comme porteur ; on en prend un autre.
+    await w.find('.specimen[data-key="github:a"]').trigger('click')
+    await w.find('.evolve-btn').trigger('click')
+    expect(w.find('.fusion-warn').exists()).toBe(false)
+    await w.find('.specimen[data-key="github:c"]').trigger('click')
+    expect(w.find('.fusion-warn').exists()).toBe(true)
+  })
+
+  it('reste fermée sans assez de cartes', () => {
+    const w = fusion({ available: quatre.slice(0, 3), copies: 3, canEvolve: false })
+    expect(w.find('.candy-nums').text()).toBe('3 / 4 cartes')
+    expect(w.find('.evolve-btn').attributes('disabled')).toBeDefined()
+  })
+})

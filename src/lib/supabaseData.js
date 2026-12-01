@@ -218,6 +218,22 @@ export function createSupabaseClient(userId) {
     query(() => supabase.rpc('dex_evolve', { p_from_key: fromKey, p_to: to, p_day: day }))
 
   /**
+   * Fusionne des exemplaires d'une espèce en un de son évolution. `keys[0]` est le porteur : il
+   * garde son shiny et ses victoires. Le serveur vérifie le nombre, l'espèce et la disponibilité
+   * de chacun, et rend l'identifiant de l'évolution créée.
+   */
+  const fuse = (keys, to, day) =>
+    query(() => supabase.rpc('dex_fuse', { p_keys: keys, p_to: to, p_day: day }))
+
+  /**
+   * Les exemplaires sortis du stock, quelle qu'en soit la raison. La collection n'en retient que
+   * ceux qu'une fusion a consommés aux côtés du porteur : les autres sorties lui arrivent déjà
+   * par les évolutions et par l'arène.
+   */
+  const readExits = () =>
+    query(() => supabase.from('stock_exits').select('entry_key, reason'))
+
+  /**
    * Les duels récemment résolus où l'on figurait, le plus frais d'abord.
    *
    * Un défi que personne ne relève est résolu par la maison au bout de vingt-quatre heures : on
@@ -398,7 +414,7 @@ export function createSupabaseClient(userId) {
     readArena, readOpenChallenges, readMyOpen, readDuel, readShop, buy, readSeasonLeaderboard,
     readSeasons, engage, accept,
     readPublicProfile, readMyProfile, readDestroyed, readMyDuels, readDuelHistory, sell,
-    readEvolutions, evolve,
+    readEvolutions, evolve, fuse, readExits,
     readAchievements, insertAchievements, markAnnounced, readAchievementCounts,
   }
 }

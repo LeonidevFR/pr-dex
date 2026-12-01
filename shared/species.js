@@ -83,9 +83,24 @@ export const SPECIES = [
  * à 251 et afficherait cent cases vides pour toujours, alors qu'on ne les obtient qu'en
  * boutique et qu'elles n'ont rien à faire dans une progression tirée du travail.
  */
+/**
+ * Le nombre d'exemplaires d'une espèce qu'une fusion consomme, porteur compris, pour obtenir un
+ * exemplaire de son évolution : 4, et 14 pour Magicarpe, dont Léviator reste ainsi aussi rare
+ * qu'avec ses 40 bonbons (spec-fusion-echange.md, § 4). `null` pour une espèce qui n'évolue pas.
+ * Recopié en base (`species_evo.fusion_n`) par le seed, et un test de parité y veille.
+ */
+export const FUSION_COUNT = 4
+export const FUSION_COUNT_MAGIKARP = 14
+function fusionCountOf(id, to) {
+  if (!to) return null
+  return id === 129 ? FUSION_COUNT_MAGIKARP : FUSION_COUNT
+}
+
 export const DEX = {}
 for (const [id, name, tier, to, cost] of [...SPECIES, ...SPECIES_GEN2]) {
-  DEX[id] = { id, name, tier, to: to ?? null, cost: cost ?? null, gen: id > 151 ? 2 : 1 }
+  DEX[id] = {
+    id, name, tier, to: to ?? null, cost: cost ?? null, fusion: fusionCountOf(id, to), gen: id > 151 ? 2 : 1,
+  }
 }
 
 export const PARENT = {}
