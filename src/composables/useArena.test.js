@@ -155,6 +155,16 @@ describe('useArena', () => {
     expect(duel.id).toBe(11)
   })
 
+  // Celui qui poste un défi peut relire sa ligne, encore ouverte : la rendre ouvrait le résumé
+  // d'un combat qui n'a pas eu lieu, et le marquait vu avant qu'il se joue.
+  it('ne rend aucun duel pour un défi posté, qui attend encore son preneur', async () => {
+    const client = fauxClient({ readDuel: vi.fn(async (id) => ({ id, status: 'open' })) })
+    const a = useArena(client, ref([]))
+
+    expect(await a.engage('github:a')).toBeNull()
+    expect(client.readArena).toHaveBeenCalledTimes(1)
+  })
+
   it('transmet le choix d’affronter l’ordinateur', async () => {
     const client = fauxClient()
     const a = useArena(client, ref([]))
