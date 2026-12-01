@@ -58,7 +58,6 @@ const palmares = computed(() => {
   <section class="view">
   <div class="view-head">
     <div>
-      <div class="eyebrow">Fiche</div>
       <!--
         La fiche porte le nom du compte : celui que les deux classements affichent et sous
         lequel l'équipe se connaît. Le nom rendu par la base d'abord — c'est celui que les
@@ -92,7 +91,7 @@ const palmares = computed(() => {
     <div class="sect">
       <div class="eyebrow sect-h">
         <span>Palmarès</span>
-        <span class="mono" style="font-size:11px;color:var(--fg-3)">
+        <span>
           {{ palmares.length }} podium{{ palmares.length > 1 ? 's' : '' }}
         </span>
       </div>

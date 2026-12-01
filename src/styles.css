@@ -581,7 +581,7 @@
   .view .sect-h > :first-child{font:inherit;letter-spacing:inherit;text-transform:none;color:inherit}
   .view .sect-h > :not(:first-child):not(button){font-family:var(--f-ui);font-size:10px;font-weight:700;
     letter-spacing:.22em;text-transform:uppercase;color:var(--fg-3)}
-  .prof-cases + .muted{margin-top:14px}
+  .prof-cases + .muted{margin-top:22px}
   .copies-count{font-family:var(--f-data);font-size:11px;color:var(--gold)}
   .dexnote{font-family:var(--f-title);font-weight:300;font-size:18px;line-height:1.55;color:var(--note);margin:22px 0 0;max-width:52ch}
 
@@ -1614,30 +1614,46 @@
   .vendre-lot-note{font-size:11px;flex:1 1 220px}
 
   /* ───────── profil ───────── */
-  /* Un filet d'un pixel et demi entre les cases, obtenu par la couleur de fond de la grille :
-     plus net qu'une bordure par case, qui doublerait aux jointures. */
-  .prof-cases{
-    display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:1.5px;
-    background:var(--line);border-bottom:1.5px solid var(--line);
+  .prof-cases{display:flex;flex-wrap:wrap;gap:22px clamp(28px,4vw,56px)}
+  .prof-case,.prof-chiffre{min-width:0}
+  .prof-case b,.prof-chiffre b{
+    display:block;font-family:var(--f-display);font-size:30px;font-weight:300;line-height:1;color:var(--fg-title);
+    font-variant-numeric:tabular-nums;white-space:nowrap;
   }
-  .prof-case{background:var(--surface);padding:16px 18px}
-  .prof-case b{
-    display:block;font-family:var(--f-display);font-size:24px;font-weight:600;line-height:1;
-    font-variant-numeric:tabular-nums;
-  }
-  .prof-case span{
-    display:block;margin-top:7px;font-family:var(--f-label);font-size:10px;letter-spacing:.16em;
-    text-transform:uppercase;color:var(--fg-2);
+  .prof-case b small,.prof-chiffre b small{font-family:var(--f-ui);font-size:13px;font-weight:400;color:var(--fg-3)}
+  .prof-case span,.prof-chiffre span{display:block;margin-top:9px;font-size:13px;color:var(--fg-2)}
+  .prof-groupe{display:grid;grid-template-columns:132px 1fr;align-items:start;gap:0 12px;padding:22px 0;border-top:1px solid var(--line)}
+  .prof-groupe:first-child{padding-top:4px;border-top:0}
+  .prof-groupe h3{margin:9px 0 0;font-family:var(--f-ui);font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+  .prof-groupes + .muted{margin-top:8px}
+
+  .vitrine{--vz:.86;list-style:none;margin:0;padding:6px 0 4px;display:flex;justify-content:space-between;gap:12px}
+  .vitrine-carte{zoom:var(--vz)}
+  .vitrine-carte .pkc{width:200px;height:280px}
+  .vitrine-carte .pkc-art img{width:104px;height:104px}
+  .vitrine-carte .pkc-name{font-size:15px}
+
+  .rarete{display:flex;gap:3px;height:10px;max-width:640px;margin-top:34px}
+  .rarete i{min-width:4px;border-radius:2px}
+  .rarete-legende{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px 28px;font-size:13px;color:var(--fg-2)}
+  .rarete-legende b{margin-left:8px;font-family:var(--f-data);font-weight:500;color:var(--fg)}
+  .rarete-legende small{font-size:12px;color:var(--fg-3)}
+  @media (max-width:1100px){.vitrine{--vz:.62}}
+  @media (max-width:700px){
+    .vitrine{--vz:.78;justify-content:flex-start;gap:12px;margin:0 -16px;padding:6px 16px 14px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+    .vitrine-carte{flex:none;scroll-snap-align:center}
+    .prof-groupe{grid-template-columns:1fr}
+    .prof-groupe h3{margin:0 0 14px}
   }
   /* Hachurée plutôt que retirée : une case barrée montre où passe la règle, une case absente
      laisse croire qu'il n'y avait rien à dire. */
 
   .prof-badges{display:flex;gap:20px;flex-wrap:wrap}
   .prof-badge{display:flex;flex-direction:column;align-items:center;gap:6px}
-  .prof-badge span{font-size:10.5px;color:var(--fg-2)}
+  .prof-badge span{font-size:12px;color:var(--fg-2)}
   /* Le rang sous le trophée plutôt que sur lui : posé en pastille, il mangeait la silhouette
      à cette taille et débordait du conteneur, qui n'a pas à s'ouvrir pour l'accueillir. */
-  .prof-badge .prof-rang{font-size:11.5px;color:var(--fg);margin-top:-3px}
+  .prof-badge .prof-rang{font-size:12px;color:var(--fg);margin-top:-3px}
 
   /* ───────── saison ───────── */
   /* Sous le chiffre des jours restants, à sa largeur : un sablier plus large que ce qu'il
