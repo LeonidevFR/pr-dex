@@ -154,8 +154,7 @@ export function myStats(rows, today) {
  * shiny se comptent de la même façon, une fois par espèce. `missing` liste ce qui reste à
  * trouver, dans l'ordre du Pokédex.
  *
- * Tout se compte sur la planche des 151 : la Gen 2 ne s'obtient qu'en boutique, et la lister
- * parmi les manquantes l'y laisserait pour toujours.
+ * Tout se compte sur la planche des 151 : la Gen 2 a son étagère à part, sur 100.
  */
 export function teamTotals(rows, today) {
   const players = rankPlayers(rows, today)

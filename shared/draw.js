@@ -1,4 +1,5 @@
-import { POOL } from './species.js'
+import { POOL, POOL_GEN2 } from './species.js'
+import { gen2Open } from './gen2.js'
 
 export const WEIGHTS = [['c', 0.45], ['u', 0.42], ['r', 0.125], ['l', 0.005]]
 export const SHINY_ODDS = 128
@@ -18,8 +19,11 @@ export function fnv1a(str) {
  * l'événement source : ni taille, ni type, ni heure, ni dépôt, ni note obtenue. Règle
  * produit, valable pour toute source : un pôle déclare quel acte vaut un tirage, il ne
  * déclare pas ce que vaut un tirage.
+ *
+ * `date`, celle de la carte, choisit seulement l'ensemble : la Gen 2 n'y entre qu'à partir de
+ * son ouverture. Les cotes des paliers ne bougent pas.
  */
-export function drawFrom(seed) {
+export function drawFrom(seed, date = null) {
   const r = fnv1a(seed + ':tier') / 2 ** 32
   let acc = 0
   let tier = 'l'
@@ -27,7 +31,7 @@ export function drawFrom(seed) {
     acc += w
     if (r < acc) { tier = t; break }
   }
-  return drawInTier(seed, tier)
+  return drawInTier(seed, tier, gen2Open(date) ? POOL_GEN2 : POOL)
 }
 
 /**
@@ -40,9 +44,9 @@ export function drawFrom(seed) {
  * son palier décidé d'avance. C'est ce qui permet à l'arène de récompenser sans jamais
  * toucher aux cotes, la règle que `drawFrom` protège depuis le premier jour.
  */
-export function drawInTier(seed, tier) {
-  if (!POOL[tier]?.length) throw new Error(`palier inconnu : ${tier}`)
-  return drawFromPool(seed, POOL[tier])
+export function drawInTier(seed, tier, pool = POOL) {
+  if (!pool[tier]?.length) throw new Error(`palier inconnu : ${tier}`)
+  return drawFromPool(seed, pool[tier])
 }
 
 /**

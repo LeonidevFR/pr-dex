@@ -19,6 +19,8 @@ const props = defineProps({
    * liraient comme des objectifs impossibles plutôt que comme une annonce.
    */
   arenaOpen: { type: Boolean, default: true },
+  /** Faux avant l'ouverture de la Gen 2 : les succès de Johto restent hors du compte. */
+  gen2Open: { type: Boolean, default: true },
 })
 defineEmits(['retry'])
 
@@ -27,7 +29,8 @@ const filter = ref('all')
 const tier = ref(null)
 const focused = ref(null)
 
-const catalogue = computed(() => (props.arenaOpen ? ACHIEVEMENTS : ACHIEVEMENTS.filter((a) => a.group !== 'arena')))
+const catalogue = computed(() => ACHIEVEMENTS.filter((a) =>
+  (props.arenaOpen || a.group !== 'arena') && (props.gen2Open || a.group !== 'gen2')))
 const items = computed(() => catalogue.value.map((a) => {
   const row = props.owned[a.code] ?? null
   return {

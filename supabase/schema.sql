@@ -282,6 +282,22 @@ $$;
 ALTER FUNCTION "public"."arena_accept"("p_duel_id" bigint, "p_entry_key" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."arena_assert_gen2_open"() RETURNS "void"
+    LANGUAGE "plpgsql" STABLE
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  if now() < coalesce((select opens_at from public.gen2_opening),
+                      timestamptz '2027-02-01 00:00:00 Europe/Paris') then
+    raise exception 'boutique : la Gen 2 arrive le 1er février';
+  end if;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."arena_assert_gen2_open"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."arena_assert_open"() RETURNS "void"
     LANGUAGE "plpgsql" STABLE
     SET "search_path" TO 'public'
@@ -316,6 +332,9 @@ begin
   select * into v_art from public.arena_shop where slug = p_slug;
   if v_art.slug is null then
     raise exception 'boutique : article inconnu (%)', p_slug;
+  end if;
+  if v_art.gen = 2 then
+    perform public.arena_assert_gen2_open();
   end if;
 
   -- `for update` : deux achats simultanés ne doivent pas lire le même solde et le dépenser
@@ -1790,6 +1809,16 @@ ALTER TABLE "public"."evolutions" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDEN
 
 
 
+CREATE TABLE IF NOT EXISTS "public"."gen2_opening" (
+    "id" boolean DEFAULT true NOT NULL,
+    "opens_at" timestamp with time zone NOT NULL,
+    CONSTRAINT "gen2_opening_id_check" CHECK ("id")
+);
+
+
+ALTER TABLE "public"."gen2_opening" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."species_evo" (
     "species" integer NOT NULL,
     "family" integer NOT NULL,
@@ -1919,6 +1948,11 @@ ALTER TABLE ONLY "public"."evolutions"
 
 ALTER TABLE ONLY "public"."evolutions"
     ADD CONSTRAINT "evolutions_user_id_from_key_key" UNIQUE ("user_id", "from_key");
+
+
+
+ALTER TABLE ONLY "public"."gen2_opening"
+    ADD CONSTRAINT "gen2_opening_pkey" PRIMARY KEY ("id");
 
 
 
@@ -2169,6 +2203,9 @@ CREATE POLICY "evolutions_select_own" ON "public"."evolutions" FOR SELECT USING 
 
 
 
+ALTER TABLE "public"."gen2_opening" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."identities" ENABLE ROW LEVEL SECURITY;
 
 
@@ -2242,6 +2279,11 @@ GRANT ALL ON FUNCTION "public"."achievement_counts"() TO "service_role";
 REVOKE ALL ON FUNCTION "public"."arena_accept"("p_duel_id" bigint, "p_entry_key" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."arena_accept"("p_duel_id" bigint, "p_entry_key" "text") TO "service_role";
 GRANT ALL ON FUNCTION "public"."arena_accept"("p_duel_id" bigint, "p_entry_key" "text") TO "authenticated";
+
+
+
+REVOKE ALL ON FUNCTION "public"."arena_assert_gen2_open"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."arena_assert_gen2_open"() TO "service_role";
 
 
 
@@ -2571,6 +2613,10 @@ GRANT ALL ON SEQUENCE "public"."catches_id_seq" TO "service_role";
 
 
 GRANT ALL ON SEQUENCE "public"."evolutions_id_seq" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."gen2_opening" TO "service_role";
 
 
 

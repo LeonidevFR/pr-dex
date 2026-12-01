@@ -19,7 +19,15 @@ const row = (w, code) => w.find(`[data-code="${code}"]`)
 
 describe('AchievementsView', () => {
   it('compte les succès obtenus sur le total', () => {
-    expect(mountView().find('.ach-total').text()).toBe('2 / 59')
+    expect(mountView().find('.ach-total').text()).toBe('2 / 65')
+  })
+
+  // Avant le 1er février 2027, les six succès de Johto ne comptent pas : 59 et non 65.
+  it('laisse les succès de Johto hors du total avant l’ouverture de la Gen 2', () => {
+    const w = mountView({ gen2Open: false })
+    expect(w.find('.ach-total').text()).toBe('2 / 59')
+    expect(w.find('[data-code="gen2-1"]').exists()).toBe(false)
+    expect(w.find('[data-code="beasts"]').exists()).toBe(false)
   })
 
   it('un succès obtenu montre son nom, sa date, son palier et qui l’a', () => {
@@ -69,7 +77,7 @@ describe('AchievementsView', () => {
       'arena-win-1', 'cards-100', 'deja-vu', 'lineage-1', 'sell-10', 'shiny-1', 'shop-1', 'species-100', 'species-50',
     ])
     await common.trigger('click')
-    expect(w.findAll('.ach-row')).toHaveLength(59)
+    expect(w.findAll('.ach-row')).toHaveLength(65)
   })
 
   it('affiche l’erreur et réessaie', async () => {

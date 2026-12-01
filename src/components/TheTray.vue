@@ -32,10 +32,9 @@ const PILL = { u: TIER_LABEL.u, r: TIER_LABEL.r, l: TIER_LABEL.l }
 /**
  * Deux étagères, jamais une seule grille.
  *
- * La planche des 151 est ce que le travail remplit — c'est elle que compte le rail et elle qui
- * définit ce qu'« avoir fini » veut dire. La Gen 2 ne s'obtient qu'en boutique : la verser dans
- * la même grille ferait passer le compteur à 251 et afficherait cent cases vides pour toujours,
- * là où elle est une collection à part, qu'on entame quand on a de quoi.
+ * La planche des 151 est celle que compte le rail et celle qui définit ce qu'« avoir fini » veut
+ * dire. La Gen 2, arrivée en saison 2, est une collection à part : la verser dans la même grille
+ * ferait passer le compteur à 251 et changerait d'un coup ce que « fini » voulait dire.
  */
 const TABLES = { 1: SPECIES, 2: SPECIES_GEN2 }
 const ids = computed(() => (TABLES[props.gen] ?? SPECIES).map(([id]) => id))
@@ -117,10 +116,9 @@ const tierOf = (id) => DEX[id].tier
     cherche à l'intérieur. L'inverse se lirait comme un filtre parmi les autres.
   -->
   <!--
-    Une seule étagère tant que l'arène est fermée : la Gen 2 ne se tire jamais au travail, elle
-    s'achète. Montrer son onglet avant l'ouverture reviendrait à annoncer cent cases vides en
-    désignant un magasin fermé pour six semaines. La rangée entière disparaît plutôt que de
-    laisser un onglet seul, qui serait un filtre sans alternative.
+    Pas d'onglet Gen 2 avant son ouverture (`shared/gen2.js`) : il annoncerait cent cases vides
+    que rien ne peut encore remplir. La rangée entière disparaît plutôt que de laisser un onglet
+    seul, qui serait un filtre sans alternative.
   -->
   <div v-if="gen2 || team" class="gen-tabs">
     <button
@@ -133,7 +131,7 @@ const tierOf = (id) => DEX[id].tier
       v-if="team" class="filter-chip" :class="{ active: gen === 'team' }" @click="emit('set-gen', 'team')"
     >Équipe · Noël · {{ team.discovered }}/{{ team.total }}</button>
     <span v-if="gen === 2" class="muted" style="font-size:11.5px">
-      Ne se tire jamais au travail : elle s’achète en arène, avec des pokédollars.
+      Depuis le 1er février 2027, tes PR la tirent aussi, et elle s’achète en boutique.
     </span>
   </div>
 

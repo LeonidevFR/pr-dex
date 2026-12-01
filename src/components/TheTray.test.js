@@ -414,15 +414,12 @@ describe('générations', () => {
   })
 
   // Le dire là où on la découvre : sans ça, une grille vide passe pour un bug.
-  it('explique que la Gen 2 ne se tire pas au travail', () => {
-    expect(surEtagere(2).text()).toContain('s’achète en arène')
+  it('explique d’où vient la Gen 2', () => {
+    expect(surEtagere(2).text()).toContain('tes PR la tirent aussi')
   })
 
-  /**
-   * La Gen 2 s'achète en boutique, et la boutique n'ouvre pas avant l'arène. Montrer son onglet
-   * d'ici là reviendrait à annoncer cent cases vides en désignant un magasin fermé.
-   */
-  it('cache la seconde étagère tant que l’arène est fermée', () => {
+  // Avant son ouverture, l'onglet annoncerait cent cases que rien ne peut encore remplir.
+  it('cache la seconde étagère tant que la Gen 2 n’est pas ouverte', () => {
     const w = mount(TheTray, { props: { bySpecies: {}, gen2: false } })
     expect(w.find('.gen-tabs').exists()).toBe(false)
     expect(w.findAll('.cell')).toHaveLength(151)

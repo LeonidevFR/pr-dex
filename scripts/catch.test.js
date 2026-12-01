@@ -83,6 +83,14 @@ describe('toRows', () => {
     expect([gh.species, gh.shiny]).not.toEqual([crm.species, crm.shiny])
   })
 
+  // La date de la carte décide, pas l'heure du run : une PR de la veille reste dans la Gen 1.
+  it('ne tire la Gen 2 qu’à partir des cartes datées du 1er février 2027', () => {
+    const gen = (date) => toRows('u1', 'github', Array.from({ length: 2000 }, (_, i) => ({ externalId: `sha-${i}`, label: 'x', date })))
+      .map((r) => DEX[r.species].gen)
+    expect(gen('2027-01-31')).not.toContain(2)
+    expect(gen('2027-02-01')).toContain(2)
+  })
+
   it('accepte un événement sans ref ni url', () => {
     const [row] = toRows('u1', 'crm', [{ externalId: '42', label: 'note 10/10', date: '2026-02-03' }])
     expect(row).toMatchObject({ source: 'crm', external_id: '42', ref: null, url: null })
