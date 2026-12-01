@@ -21,20 +21,21 @@ describe('boutique', () => {
   it('nomme chaque article par ce qu’il donne', async () => {
     const w = await enBoutique()
     expect(w.text()).toContain('Carte commune')
-    expect(w.text()).toContain('Carte rare · Gen 2 · inédite garantie')
+    expect(w.text()).toContain('Carte rare · Gen 2')
+    expect(w.text()).toContain('Inédite garantie')
   })
 
   it('achète l’article demandé', async () => {
     const w = await enBoutique({ pokedollars: 10000 })
-    await w.findAll('.evo-btn')[0].trigger('click')
-    await w.findAll('.evo-btn')[0].trigger('click')
+    await w.findAll('.pli-buy')[0].trigger('click')
+    await w.findAll('.pli-buy')[0].trigger('click')
     expect(w.emitted('buy')[0]).toEqual(['gen1-c'])
   })
 
   // Dire combien il manque plutôt que griser sans raison : un bouton muet se lit comme cassé.
   it('dit ce qui manque quand le solde ne suffit pas', async () => {
     const w = await enBoutique({ pokedollars: 300 })
-    const boutons = w.findAll('.evo-btn')
+    const boutons = w.findAll('.pli-buy')
     expect(boutons[0].attributes('disabled')).toBeUndefined()
     expect(boutons[1].text()).toBe('il manque 5700 ₽')
     expect(boutons[1].attributes('disabled')).toBeDefined()
@@ -62,7 +63,7 @@ describe('boutique', () => {
 describe('confirmation d’achat', () => {
   const CATALOGUE = [{ slug: 'gen1-l', gen: 1, tier: 'l', fresh: false, price: 4500 }]
   const panel = () => monter({ shop: CATALOGUE, pokedollars: 14000 })
-  const article = (w) => w.findAll('.shop-list > div')[0].find('button')
+  const article = (w) => w.findAll('.pli')[0].find('button')
 
   it('ne déclenche rien au premier clic', async () => {
     const w = panel()

@@ -1197,11 +1197,95 @@
   /* Un engagement dépensé s'éteint plutôt que de disparaître : le zéro doit se voir. */
   .view-num.is-spent{color:var(--fg-3)}
 
-  /* La boutique : le prix en display, le bouton au bout de la même ligne. Le motif `dt`/`dd`
-     de la refonte accepte un bouton dans sa valeur, à condition qu'il ne pousse pas le nombre. */
-  .shop-list dd{display:flex;align-items:baseline;gap:16px;justify-content:flex-end}
-  .shop-list dd .evo-btn{padding:7px 13px;font-size:10px}
-  .shop-prix{white-space:nowrap}
+  /* La boutique : des plis posés sur le velours, un dos par palier. À l'écran, un seul or
+     plein, et seulement une fois un pli armé : c'est lui qui dit « tu vas payer ». */
+  .shop{padding:44px 0 34px}
+  .plis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:44px clamp(14px,2vw,28px)}
+  .pli{--pli-jour:0;position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0}
+  .pli[data-tier="u"]{--pli-jour:.05}
+  .pli[data-tier="r"]{--pli-jour:.1}
+  .pli[data-tier="l"]{--pli-jour:.26}
+  .pli::before{content:"";position:absolute;top:-70px;left:50%;width:150%;height:420px;transform:translateX(-50%);pointer-events:none;
+    background:radial-gradient(ellipse 50% 56% at 50% 0,rgba(212,176,106,var(--pli-jour)),transparent 72%)}
+  [data-theme="light"] .pli::before{display:none}
+  .pli-dos{--back-a:#1c1712;--back-b:#0f0c09;--back-gold:#d4b06a;
+    position:relative;width:min(100%,220px);aspect-ratio:5/7;border-radius:10px;overflow:hidden;cursor:pointer;
+    display:grid;place-items:center;
+    background:linear-gradient(168deg,var(--back-a),var(--back-b));
+    border:1px solid color-mix(in srgb,var(--tier) 55%,transparent);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 18px 34px rgba(0,0,0,.5);
+    transition:transform .45s cubic-bezier(.16,1,.3,1),box-shadow .45s cubic-bezier(.16,1,.3,1)}
+  [data-theme="light"] .pli-dos{--back-a:#fbf3df;--back-b:#efe3c4;--back-gold:#7a5c22;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 14px 26px rgba(44,38,32,.22)}
+  .pli[data-tier="u"] .pli-dos{background:radial-gradient(color-mix(in srgb,var(--tier) 26%,transparent) 1px,transparent 1.4px) 0 0/9px 9px,linear-gradient(168deg,var(--back-a),var(--back-b))}
+  .pli[data-tier="r"] .pli-dos{--back-a:#4a2a20;--back-b:#1c100c}
+  .pli[data-tier="l"] .pli-dos{--back-a:#4a3b20;--back-b:#1b150c;
+    background:linear-gradient(180deg,rgba(255,244,214,.2),transparent 32%),linear-gradient(168deg,var(--back-a),var(--back-b));
+    box-shadow:inset 0 1px 0 rgba(255,244,214,.4),0 18px 34px rgba(0,0,0,.5)}
+  [data-theme="light"] .pli[data-tier="r"] .pli-dos{--back-a:#f2dcb0;--back-b:#e6c98e}
+  [data-theme="light"] .pli[data-tier="l"] .pli-dos{--back-a:#fbf0d2;--back-b:#e4d09b;
+    background:linear-gradient(180deg,rgba(255,255,255,.55),transparent 32%),linear-gradient(168deg,var(--back-a),var(--back-b));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 14px 26px rgba(44,38,32,.22)}
+  .pli[data-tier="r"] .pli-rosace,.pli[data-tier="l"] .pli-rosace{
+    background-image:repeating-radial-gradient(circle at 50% 50%,transparent 0,color-mix(in srgb,var(--tier) 38%,transparent) .75px,transparent 1.5px 9px)}
+  .pli-dos::after{content:"";position:absolute;inset:9px;border-radius:5px;pointer-events:none;
+    border:1px solid color-mix(in srgb,var(--tier) 45%,transparent)}
+  .pli[data-tier="l"] .pli-dos::after{border-width:1.5px;border-color:var(--tier)}
+  .pli-rosace{position:absolute;inset:0;pointer-events:none;
+    background-image:repeating-radial-gradient(circle at 50% 50%,transparent 0,color-mix(in srgb,var(--tier) 22%,transparent) .75px,transparent 1.5px 9px);
+    -webkit-mask-image:radial-gradient(circle at 50% 50%,#000 38%,transparent 74%);
+    mask-image:radial-gradient(circle at 50% 50%,#000 38%,transparent 74%)}
+  .pli-coin{position:absolute;width:16px;height:16px;border:1px solid var(--tier);display:none;pointer-events:none}
+  .pli[data-tier="r"] .pli-coin,.pli[data-tier="l"] .pli-coin{display:block}
+  .pli[data-tier="l"] .pli-coin{width:22px;height:22px;border-width:1.5px}
+  .pli-coin.tl{top:14px;left:14px;border-right:0;border-bottom:0}
+  .pli-coin.tr{top:14px;right:14px;border-left:0;border-bottom:0}
+  .pli-coin.bl{bottom:14px;left:14px;border-right:0;border-top:0}
+  .pli-coin.br{bottom:14px;right:14px;border-left:0;border-top:0}
+  .pli-mark{position:relative;font-family:var(--f-display);font-weight:300;font-size:clamp(22px,2.2vw,30px);letter-spacing:.02em;color:var(--back-gold)}
+  .pli-mark i{font-weight:600}
+  .pli:hover .pli-dos{transform:translateY(-4px)}
+  .pli.is-armed .pli-dos{transform:translateY(-14px);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 34px 44px rgba(0,0,0,.55)}
+  [data-theme="light"] .pli.is-armed .pli-dos{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 28px 36px rgba(44,38,32,.28)}
+  .pli-nom{margin-top:26px;font-family:var(--f-title);font-weight:400;font-size:21px;line-height:1.2;color:var(--fg-title);text-wrap:balance}
+  .pli-offre{display:flex;flex-direction:column;align-items:center;width:min(100%,220px)}
+  .pli-prix{margin-top:6px;font-family:var(--f-title);font-weight:300;font-size:30px;line-height:1.1;letter-spacing:-.02em;color:var(--fg-title);
+    font-variant-numeric:tabular-nums;white-space:nowrap}
+  .pli-devise{color:var(--gold)}
+  .pli-offre.is-inedite{margin-top:10px;padding-top:14px;border-top:1px solid var(--line);
+    display:grid;grid-template-columns:1fr auto;align-items:baseline;column-gap:12px;text-align:left}
+  .pli.is-armed .pli-offre.is-inedite{border-top-color:var(--line-gold)}
+  .pli-variante{font-size:13px;color:var(--fg-2)}
+  .is-inedite .pli-prix{margin:0;font-family:var(--f-data);font-weight:500;font-size:13px;letter-spacing:0;color:var(--fg);text-align:right}
+  .is-inedite .pli-devise{color:inherit}
+  .is-inedite .pli-buy{grid-column:1/-1;justify-self:end}
+  .pli-buy{min-height:44px;margin-top:6px;padding:0 4px;border:0;background:none;cursor:pointer;
+    font-family:var(--f-ui);font-weight:700;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);
+    text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--gold) 45%,transparent);text-underline-offset:6px;white-space:nowrap}
+  .pli-buy:hover:not(:disabled){text-decoration-color:var(--gold)}
+  .pli-buy:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:4px}
+  .pli-buy.confirming{padding:0 22px;border-radius:999px;background:var(--gold-btn);color:#1a1410;text-decoration:none;
+    box-shadow:0 10px 24px rgba(0,0,0,.35)}
+  .pli-buy.confirming:focus-visible{border-radius:999px}
+  .pli-buy:disabled{color:var(--fg-3);text-decoration:none;text-transform:none;letter-spacing:0;font-weight:600;font-size:13px;cursor:default}
+  .shop-avis{min-height:20px;margin-top:22px;font-size:13px;color:var(--fg)}
+  .shop-notes{margin-top:14px;padding-top:22px;border-top:1px solid var(--line);display:grid;gap:10px;max-width:72ch;font-size:13px;color:var(--fg-2)}
+  .shop-notes b{color:var(--fg);font-weight:600}
+  @media (max-width:1100px){
+    .pli-nom{font-size:17px;margin-top:20px;min-height:2.4em;display:grid;place-items:center}
+    .pli-prix{font-size:24px}
+    .pli-offre.is-inedite{grid-template-columns:1fr;text-align:center}
+    .is-inedite .pli-prix{text-align:center}
+    .is-inedite .pli-buy{justify-self:center}
+    .pli-buy.confirming{padding:0 14px;letter-spacing:.08em}
+  }
+  @media (max-width:700px){
+    .shop{padding-top:28px}
+    .plis{grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 16px}
+    .pli-nom{min-height:0}
+  }
+  @media (prefers-reduced-motion:reduce){.pli-dos{transition:none}.pli:hover .pli-dos{transform:none}}
 
   /* Dans la table du classement, le nom est un lien vers un profil : il garde la couleur et le
      poids d'un nom, et ne prend l'or qu'au survol. */
