@@ -142,11 +142,17 @@ export function useArena(client, claimed, consumed = computed(() => new Set()), 
    * gains ; réappliquer sa décision en mémoire, c'est se donner deux sources de vérité pour un
    * seul fait, et découvrir un jour qu'elles divergent.
    */
+  /**
+   * Un défi posté ne rend AUCUN duel. Sa ligne existe pourtant, et celui qui l'a posée a le
+   * droit de la lire : la rendre telle quelle ouvrait le résumé d'un combat qui n'a pas eu
+   * lieu — sans adversaire, sans puissance, et donné perdu faute de vainqueur — puis le
+   * consignait comme vu, si bien que le vrai combat ne se serait jamais montré.
+   */
   async function engage(entryKey, vsComputer = false) {
     const id = await client.engage(entryKey, vsComputer)
     const duel = await client.readDuel(id)
     await load()
-    return duel
+    return duel && duel.status !== 'open' ? duel : null
   }
 
   /**

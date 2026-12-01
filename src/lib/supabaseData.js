@@ -160,8 +160,10 @@ export function createSupabaseClient(userId) {
     return query(() =>
       supabase
         .from('arena_duels')
-        .select('id, challenger_id, challenger_key, opponent_id, opponent_key, status, winner_id, ' +
-                'stake_tier, challenger_power, opponent_power, probability, roll, resolved_at')
+        // La ligne entière, comme `readMyDuels` : le résumé de combat lit l'espèce, le niveau et
+        // la forme des deux camps. Une liste de colonnes qui les oubliait laissait la cérémonie
+        // sans cartes à retourner pour le duel qu'on venait de jouer.
+        .select('*')
         .eq('id', id)
         .single(),
     )
