@@ -206,7 +206,7 @@ describe('achat en boutique', () => {
     const w = await mountApp()
     await ouvrirBoutique(w)
 
-    const acheter = w.findAll('.shop-list > div')[0].find('button')
+    const acheter = w.findAll('.pli')[0].find('button')
     await acheter.trigger('click')   // confirmation
     await acheter.trigger('click')
     for (let i = 0; i < 50 && !w.find('.ritual').exists(); i++) {
