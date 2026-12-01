@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import SeasonBadge from './SeasonBadge.vue'
 import PodiumShelf from './PodiumShelf.vue'
+import PokeCard from './PokeCard.vue'
 import { myStats } from '../lib/leaderboard.js'
 import { TIER_VAR } from '../../shared/species.js'
 import { useLeaderboardRows } from '../composables/useLeaderboardRows.js'
@@ -21,7 +22,11 @@ const props = defineProps({
   rank: { type: Number, default: 0 },
   /** Faux avant le 1er décembre : il n'y a alors rien d'arène à montrer. */
   arenaOpen: { type: Boolean, default: false },
+  /** Les cartes exposées en tête, déjà choisies : `{ species, tier, shiny }`. */
+  cartes: { type: Array, default: () => [] },
 })
+
+defineEmits(['species'])
 
 /**
  * Tout ce qui parle de soi, sur un écran.
@@ -47,24 +52,33 @@ const restants = computed(() => (props.season ? daysLeftInSeason(props.season) :
  * fiche publique d'un collègue, qui montre les mêmes cases avec des barres à la place des
  * chiffres — et c'est pourquoi les deux écrans ne sont plus le même composant.
  */
-const cases = computed(() => {
+const groupes = computed(() => {
   const d = props.fiche ?? {}
   const p = props.prive ?? {}
   return [
-    // « Exemplaires » tout court doublait « Cartes retournées », juste en dessous, dont il ne
-    // diffère que par les exemplaires perdus et vendus. Ce chiffre-ci est celui qu'on peut
-    // engager en duel, et c'est à ce titre qu'on le lit.
-    { v: p.copies ?? 0, l: 'Exemplaires disponibles' },
-    { v: `${p.pokedollars ?? 0} ₽`, l: 'Pokédollars' },
-    // « Crédits » tout court se lisait comme des plis à ouvrir. Ce sont des engagements
-    // d'arène : un par jour ouvré, cinq au plus, perdus le dimanche soir.
-    { v: p.credits ?? 0, l: 'Crédits d’arène' },
-    { v: d.wins ?? 0, l: 'Duels gagnés' },
-    { v: d.losses ?? 0, l: 'Perdus' },
-    { v: p.destroyed ?? 0, l: 'Exemplaires perdus' },
-    // Vendu n'est pas perdu : l'un est une défaite, l'autre une décision — et celle-ci a
-    // rapporté quelque chose, qu'on affiche avec elle.
-    { v: p.sold ?? 0, l: p.soldTotal ? `Revendus · ${p.soldTotal} ₽` : 'Revendus' },
+    {
+      nom: 'En main',
+      cases: [
+        // « Exemplaires » tout court doublait « Cartes retournées », juste en dessous, dont il ne
+        // diffère que par les exemplaires perdus et vendus. Ce chiffre-ci est celui qu'on peut
+        // engager en duel, et c'est à ce titre qu'on le lit.
+        { v: p.copies ?? 0, l: 'Exemplaires disponibles' },
+        { v: `${p.pokedollars ?? 0} ₽`, l: 'Pokédollars' },
+        // « Crédits » tout court se lisait comme des plis à ouvrir. Ce sont des engagements
+        // d'arène : un par jour ouvré, cinq au plus, perdus le dimanche soir.
+        { v: p.credits ?? 0, l: 'Crédits d’arène' },
+      ],
+    },
+    { nom: 'Duels', cases: [{ v: d.wins ?? 0, l: 'Duels gagnés' }, { v: d.losses ?? 0, l: 'Perdus' }] },
+    {
+      nom: 'Partis',
+      cases: [
+        { v: p.destroyed ?? 0, l: 'Exemplaires perdus' },
+        // Vendu n'est pas perdu : l'un est une défaite, l'autre une décision — et celle-ci a
+        // rapporté quelque chose, qu'on affiche avec elle.
+        { v: p.sold ?? 0, l: p.soldTotal ? `Revendus · ${p.soldTotal} ₽` : 'Revendus' },
+      ],
+    },
   ]
 })
 </script>
@@ -91,16 +105,27 @@ const cases = computed(() => {
       </div>
     </div>
 
-    <!--
-      L'arène d'abord quand elle est ouverte : ce sont les chiffres qui bougent tous les jours.
-      Les statistiques de collection, elles, se consultent de temps en temps.
-    -->
+    <div v-if="cartes.length" class="sect">
+      <div class="eyebrow sect-h"><span>Tes plus belles cartes</span></div>
+      <ul class="vitrine">
+        <li v-for="c in cartes" :key="c.species" class="pkc-stage vitrine-carte">
+          <PokeCard :species-id="c.species" :tier="c.tier" :shiny="c.shiny" @activate="$emit('species', c.species)" />
+        </li>
+      </ul>
+    </div>
+
+    <!-- Ce sont les chiffres qui bougent tous les jours ; ceux de la collection se consultent de temps en temps. -->
     <div v-if="arenaOpen" class="sect">
       <div class="eyebrow sect-h"><span>Arène</span></div>
-      <div class="prof-cases">
-        <div v-for="c in cases" :key="c.l" class="prof-case">
-          <b>{{ c.v }}</b>
-          <span>{{ c.l }}</span>
+      <div class="prof-groupes">
+        <div v-for="g in groupes" :key="g.nom" class="prof-groupe">
+          <h3>{{ g.nom }}</h3>
+          <div class="prof-cases">
+            <div v-for="c in g.cases" :key="c.l" class="prof-case">
+              <b>{{ c.v }}</b>
+              <span>{{ c.l }}</span>
+            </div>
+          </div>
         </div>
       </div>
       <p class="muted">
@@ -119,19 +144,24 @@ const cases = computed(() => {
 
     <div v-else class="sect">
       <div class="eyebrow sect-h"><span>Collection</span></div>
-      <dl class="board-stats">
-        <div data-stat="opened"><dt>Cartes retournées</dt><dd class="stat-value">{{ stats.opened }}</dd></div>
-        <div data-stat="species"><dt>Espèces</dt><dd class="stat-value">{{ stats.species }} / 151</dd></div>
-        <div v-for="t in stats.tiers" :key="t.tier" :data-stat="'tier-' + t.tier">
-          <dt><span class="board-dot" :style="{ background: TIER_VAR[t.tier] }"></span>{{ t.label }}</dt>
-          <dd class="stat-value">{{ t.count }} <small>{{ fmtPct(t.pct) }}</small></dd>
+      <div class="prof-cases">
+        <div class="prof-chiffre" data-stat="opened"><b>{{ stats.opened }}</b><span>Cartes retournées</span></div>
+        <div class="prof-chiffre" data-stat="species"><b>{{ stats.species }}<small> / 151</small></b><span>Espèces</span></div>
+        <div class="prof-chiffre" data-stat="shiny">
+          <b>{{ stats.shiny.species }}<small> / 151</small></b>
+          <span>Shiny · {{ stats.shiny.copies }} carte{{ stats.shiny.copies > 1 ? 's' : '' }}</span>
         </div>
-        <div data-stat="shiny">
-          <dt>Shiny</dt>
-          <dd class="stat-value">{{ stats.shiny.species }} / 151 <small>{{ stats.shiny.copies }} carte{{ stats.shiny.copies > 1 ? 's' : '' }}</small></dd>
-        </div>
-        <div data-stat="evolved"><dt>Pokémon évolués</dt><dd class="stat-value">{{ stats.evolved }}</dd></div>
-      </dl>
+        <div class="prof-chiffre" data-stat="evolved"><b>{{ stats.evolved }}</b><span>Pokémon évolués</span></div>
+      </div>
+      <div class="rarete" aria-hidden="true">
+        <i v-for="t in stats.tiers" :key="t.tier" :style="{ flexGrow: t.count, background: TIER_VAR[t.tier] }"></i>
+      </div>
+      <ul class="rarete-legende">
+        <li v-for="t in stats.tiers" :key="t.tier" :data-stat="'tier-' + t.tier">
+          <span class="board-dot" :style="{ background: TIER_VAR[t.tier] }"></span>{{ t.label }}
+          <b>{{ t.count }}</b> <small>{{ fmtPct(t.pct) }}</small>
+        </li>
+      </ul>
     </div>
 
     <!--

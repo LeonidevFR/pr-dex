@@ -122,3 +122,33 @@ describe('MeView', () => {
     expect(read).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('la vitrine de Ma fiche', () => {
+  const CARTES = [{ species: 150, tier: 'l', shiny: true }, { species: 25, tier: 'u', shiny: false }]
+
+  it('pose les cartes reçues en tête, avant les chiffres', async () => {
+    const w = monter({ cartes: CARTES })
+    await flushPromises()
+    expect(w.findAll('.vitrine-carte')).toHaveLength(2)
+    expect(w.findAll('.sect-h').map((h) => h.text())[0]).toBe('Tes plus belles cartes')
+  })
+
+  it('ouvre la fiche de l’espèce quand on sollicite une carte', async () => {
+    const w = monter({ cartes: CARTES })
+    await flushPromises()
+    await w.find('.vitrine-carte .pkc').trigger('click')
+    expect(w.emitted('species')).toEqual([[150]])
+  })
+
+  it('ne montre aucune vitrine sans carte', async () => {
+    const w = monter()
+    await flushPromises()
+    expect(w.find('.vitrine').exists()).toBe(false)
+  })
+
+  it('range les chiffres d’arène en trois groupes nommés', async () => {
+    const w = monter()
+    await flushPromises()
+    expect(w.findAll('.prof-groupe h3').map((h) => h.text())).toEqual(['En main', 'Duels', 'Partis'])
+  })
+})

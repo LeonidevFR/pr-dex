@@ -47,6 +47,7 @@ import TeamRitual from './components/TeamRitual.vue'
 import TeamShelf from './components/TeamShelf.vue'
 import NoelPopup from './components/NoelPopup.vue'
 import NoelBanner from './components/NoelBanner.vue'
+import { vitrine } from './lib/vitrine.js'
 
 const collection = useCollection()
 const achievements = useAchievements()
@@ -148,6 +149,9 @@ const meOpen = computed(() => route.value.name === 'moi')
  */
 const demo = ref(false)
 const areneOuverte = computed(() => arenaIsOpen() || (demo.value && areneForce && !teaserForce))
+const mesPlusBelles = computed(() => vitrine(
+  Object.keys(collection.dex.bySpecies.value).flatMap((id) => collection.dex.availableEntries(Number(id))),
+))
 const teaser = computed(() => !areneOuverte.value && ['duels', 'shop'].includes(route.value.name))
 
 /**
@@ -823,6 +827,7 @@ useKeyboardNav({
       :prive="fichePrivee" :fiche="fiche" :seasons="arena ? arena.seasons.value : []"
       :points="monRang.points" :rank="monRang.rang"
       :season="arena ? arena.season.value : ''" :arena-open="areneOuverte && !!arena"
+      :cartes="mesPlusBelles" @species="(id) => router.go('collection', id)"
     />
 
     <AchievementsView
