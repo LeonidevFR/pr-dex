@@ -24,9 +24,15 @@ const props = defineProps({
   arenaOpen: { type: Boolean, default: false },
   /** Les cartes exposées en tête, déjà choisies : `{ species, tier, shiny }`. */
   cartes: { type: Array, default: () => [] },
+  /** 'fiche' ou 'succes' : l'onglet est dans l'adresse, pour qu'un toast puisse y mener. */
+  tab: { type: String, default: 'fiche' },
+  /** Succès débloqués pas encore montrés : la pastille de l'onglet. */
+  succesBadge: { type: Number, default: 0 },
 })
 
-defineEmits(['species'])
+defineEmits(['species', 'tab'])
+
+const ONGLETS = [['fiche', 'Fiche'], ['succes', 'Succès']]
 
 /**
  * Tout ce qui parle de soi, sur un écran.
@@ -105,6 +111,18 @@ const groupes = computed(() => {
       </div>
     </div>
 
+    <div class="onglets" role="tablist">
+      <button
+        v-for="[cle, label] in ONGLETS" :key="cle" class="onglet" role="tab"
+        :class="{ active: tab === cle }" :aria-selected="tab === cle" @click="$emit('tab', cle)"
+      >
+        {{ label }}<span v-if="cle === 'succes' && succesBadge" class="onglet-compte mono">{{ succesBadge }}</span>
+      </button>
+    </div>
+
+    <slot v-if="tab === 'succes'" name="succes" />
+
+    <template v-else>
     <div v-if="cartes.length" class="sect">
       <div class="eyebrow sect-h"><span>Tes plus belles cartes</span></div>
       <ul class="vitrine">
@@ -181,6 +199,7 @@ const groupes = computed(() => {
       </div>
 
       <PodiumShelf :seasons="seasons" :user-id="userId" />
+    </template>
     </template>
   </section>
 </template>

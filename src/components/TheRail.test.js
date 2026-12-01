@@ -60,7 +60,7 @@ describe('TheRail', () => {
       const w = mountRail()
       expect(w.find('nav.rail-nav').exists()).toBe(true)
       expect(w.findAll('.rail-tab').map((t) => t.text()))
-        .toEqual(['Collection', 'Duels', 'Boutique', 'Scores', 'Succès', 'Ma fiche'])
+        .toEqual(['Collection', 'Duels', 'Boutique', 'Classements', 'Ma fiche'])
     })
 
     /**
@@ -80,8 +80,8 @@ describe('TheRail', () => {
 
     it('marque l’onglet courant, pour l’œil et pour les lecteurs d’écran', () => {
       const w = mountRail({ view: 'classements' })
-      expect(tab(w, 'Scores').classes()).toContain('active')
-      expect(tab(w, 'Scores').attributes('aria-current')).toBe('page')
+      expect(tab(w, 'Classements').classes()).toContain('active')
+      expect(tab(w, 'Classements').attributes('aria-current')).toBe('page')
       expect(tab(w, 'Collection').attributes('aria-current')).toBeUndefined()
     })
 
@@ -208,9 +208,9 @@ describe('TheRail', () => {
     expect(w.emitted('navigate').at(-1)).toEqual(['duels'])
   })
 
-  it('pastille l’entrée Succès des succès pas encore montrés', () => {
+  it('pastille l’entrée Ma fiche des succès pas encore montrés', () => {
     expect(mountRail({ achievementsBadge: 8 }).find('.rail-tab-pip').text()).toBe('8')
-    expect(mountRail({ achievementsBadge: 8 }).find('.rail-tab-pip').element.parentElement.textContent).toMatch(/^Succès/)
+    expect(mountRail({ achievementsBadge: 8 }).find('.rail-tab-pip').element.parentElement.textContent).toMatch(/^Ma fiche/)
     expect(mountRail({ achievementsBadge: 0 }).find('.rail-tab-pip').exists()).toBe(false)
   })
 })
