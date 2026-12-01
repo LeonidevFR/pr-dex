@@ -1201,13 +1201,7 @@
      plein, et seulement une fois un pli armé : c'est lui qui dit « tu vas payer ». */
   .shop{padding:44px 0 34px}
   .plis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:44px clamp(14px,2vw,28px)}
-  .pli{--pli-jour:0;position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0}
-  .pli[data-tier="u"]{--pli-jour:.05}
-  .pli[data-tier="r"]{--pli-jour:.1}
-  .pli[data-tier="l"]{--pli-jour:.26}
-  .pli::before{content:"";position:absolute;top:-70px;left:50%;width:150%;height:420px;transform:translateX(-50%);pointer-events:none;
-    background:radial-gradient(ellipse 50% 56% at 50% 0,rgba(212,176,106,var(--pli-jour)),transparent 72%)}
-  [data-theme="light"] .pli::before{display:none}
+  .pli{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0}
   .pli-dos{--back-a:#1c1712;--back-b:#0f0c09;--back-gold:#d4b06a;
     position:relative;width:min(100%,220px);aspect-ratio:5/7;border-radius:10px;overflow:hidden;cursor:pointer;
     display:grid;place-items:center;
