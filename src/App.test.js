@@ -647,7 +647,7 @@ describe('ouverture de la Gen 2', () => {
   const articlesGen2 = async (w) => {
     await aller(w, 'Boutique')
     await flushPromises()
-    return w.findAll('.shop-list > div').filter((d) => d.text().includes('Gen 2')).length
+    return w.findAll('.pli').filter((d) => d.text().includes('Gen 2')).length
   }
 
   it('cache l’étagère et les articles Gen 2 la veille, à 23 h 30 à Paris', async () => {
