@@ -243,6 +243,16 @@ describe('refresh', () => {
     expect(client.triggerCatch).toHaveBeenCalledOnce()
   })
 
+  it('suit la capture déjà lancée il y a moins d’une minute quand rien n’est relancé', async () => {
+    const client = fakeClient({ catches: [catchOf('a', 25)] })
+    client.catchStatus = vi.fn().mockResolvedValue('success')
+    const c = useCollection()
+    await c.load(client)
+    client.triggerCatch.mockResolvedValue({ ok: true, since: '2026-12-01T09:59:30Z' })
+    await c.refresh()
+    expect(client.catchStatus).toHaveBeenCalledWith('2026-12-01T09:59:30Z')
+  })
+
   it('ne déclenche pas l’Action au chargement initial, seulement au refresh', async () => {
     const client = fakeClient({ catches: [catchOf('a', 25)] })
     const c = useCollection()

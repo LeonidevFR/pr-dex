@@ -199,12 +199,18 @@ export function useCollection() {
   async function refresh({ resumeSince = null } = {}) {
     loading.value = true
     error.value = null
-    const since = resumeSince ?? new Date().toISOString()
+    let since = resumeSince ?? new Date().toISOString()
     const before = catches.value.length
     try {
       if (!resumeSince) {
         rememberSync(since)
-        await client.triggerCatch()
+        // Une capture lancée depuis moins d'une minute n'est pas relancée : la fonction rend son
+        // heure, et c'est elle qu'on suit.
+        const started = await client.triggerCatch()
+        if (started?.since) {
+          since = started.since
+          rememberSync(since)
+        }
       }
       sync.value = { phase: 'waiting' }
       let outcome = null
