@@ -813,7 +813,9 @@ useKeyboardNav({
       :client="dataClient" :today="today" :user-id="userId"
       :leaderboard="arena ? arena.leaderboard.value : []"
       :season="arena ? arena.season.value : ''" :arena-open="areneOuverte && !!arena"
-      :last-season="lastSeason"
+      :last-season="lastSeason" :seasons="arena ? arena.seasons.value : []"
+      :tab="route.param === 'collection' ? 'collection' : 'saison'"
+      @tab="(t) => router.go('classements', t === 'collection' ? 'collection' : null)"
       @profile="(p) => router.go('profile', p)" @me="router.go('moi')"
     />
 

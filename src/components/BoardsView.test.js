@@ -21,17 +21,33 @@ const monter = (props = {}, readLeaderboard = vi.fn().mockResolvedValue(ROWS)) =
 })
 
 /**
- * Les deux classements sur un écran. Ils vivaient dans deux onglets — l'équipe d'un côté, la
- * saison de l'autre, celle-ci au second niveau sous « Arène » — alors qu'ils classent les MÊMES
- * personnes sur deux mesures : ce qu'on a collectionné, et ce qu'on a gagné en duel.
+ * Les deux classements dans un lieu, chacun dans son onglet : la saison, ouverte par défaut, et
+ * la collection. Ils classent les mêmes personnes sur deux mesures.
  */
 describe('BoardsView', () => {
-  it('montre les deux classements quand l’arène est ouverte', async () => {
+  it('ouvre sur la saison quand l’arène est ouverte, la collection dans son onglet', async () => {
     const w = monter({ leaderboard: POINTS, season: '2026-S6', arenaOpen: true })
     await flushPromises()
-    expect(w.findAll('.board-table')).toHaveLength(2)
-    expect(w.findAll('.sect-h').some((h) => h.text().startsWith('Collection'))).toBe(true)
-    expect(w.findAll('.sect-h').some((h) => h.text().startsWith('Saison en cours'))).toBe(true)
+    expect(w.findAll('.onglet').map((o) => o.text())).toEqual(['Saison', 'Collection'])
+    expect(w.findAll('.podium-marche')).toHaveLength(3)
+    expect(w.find('[data-total="collective"]').exists()).toBe(false)
+    await w.findAll('.onglet')[1].trigger('click')
+    expect(w.emitted('tab')[0]).toEqual(['collection'])
+    await w.setProps({ tab: 'collection' })
+    expect(w.find('.podium').exists()).toBe(false)
+    expect(w.find('[data-total="collective"]').exists()).toBe(true)
+  })
+
+  it('range les saisons closes sous le podium, avec les noms de leur classement', async () => {
+    const readSeasonLeaderboard = vi.fn().mockResolvedValue([{ user_id: 'u-a', login: 'alice' }])
+    const w = mount(BoardsView, { props: {
+      client: { readLeaderboard: vi.fn().mockResolvedValue(ROWS), readSeasonLeaderboard }, today: TODAY, userId: MOI,
+      leaderboard: POINTS, season: '2026-S6', arenaOpen: true,
+      seasons: [{ season: '2026-S4', podium: [{ user_id: MOI, rank: 2 }, { user_id: 'u-a', rank: 1 }] }],
+    } })
+    await flushPromises()
+    expect(readSeasonLeaderboard).toHaveBeenCalledWith('2026-S4')
+    expect(w.findAll('.passee-podium li').map((l) => l.text())).toEqual(['1er alice', '2e toi'])
   })
 
   /**
@@ -42,8 +58,8 @@ describe('BoardsView', () => {
     const w = monter({ arenaOpen: false })
     await flushPromises()
     expect(w.findAll('.board-table')).toHaveLength(1)
-    expect(w.findAll('.sect-h').some((h) => h.text().startsWith('Collection'))).toBe(true)
-    expect(w.text()).not.toContain('Les points de la saison')
+    expect(w.find('.onglets').exists()).toBe(false)
+    expect(w.find('.podium').exists()).toBe(false)
   })
 
   it('affiche en tête les trois chiffres d’équipe', async () => {
@@ -67,7 +83,7 @@ describe('BoardsView', () => {
   it('emmène à la fiche du joueur cliqué dans le classement de saison', async () => {
     const w = monter({ leaderboard: POINTS, season: '2026-S6', arenaOpen: true })
     await flushPromises()
-    await w.findAll('.saison-voir')[0].trigger('click')
+    await w.find('.rang-1 .podium-voir').trigger('click')
     expect(w.emitted('profile')[0]).toEqual(['marion-g'])
   })
 
@@ -99,6 +115,9 @@ describe('BoardsView', () => {
     await flushPromises()
     const missing = w.find('[data-section="missing"]')
     expect(missing.text()).toContain('148')
+    // Une rangée d'aperçu ; le reste se déplie.
+    expect(missing.findAll('.missing-item')).toHaveLength(7)
+    await missing.find('.missing-plus').trigger('click')
     expect(missing.findAll('.missing-item')).toHaveLength(148)
     expect(missing.findAll('.missing-item')[0].text()).toContain('002')
     expect(missing.text()).not.toContain('Bulbizarre')
@@ -118,10 +137,10 @@ describe('BoardsView', () => {
       board: [{ user_id: 'u-a', login: 'alice' }, { user_id: 'u-b', login: 'bob' }],
     }
     // 2026-S3 couvre juin et juillet : elle finit le 31 juillet.
-    const w = monter({ lastSeason, today: '2026-08-03' })
+    const w = monter({ lastSeason, today: '2026-08-03', arenaOpen: true, season: '2026-S4' })
     await flushPromises()
     expect(w.find('.season-banner').text()).toBe('2026-S3 terminée🥇 alice🥈 bob')
-    const tard = monter({ lastSeason, today: '2026-08-12' })
+    const tard = monter({ lastSeason, today: '2026-08-12', arenaOpen: true, season: '2026-S4' })
     await flushPromises()
     expect(tard.find('.season-banner').exists()).toBe(false)
   })
