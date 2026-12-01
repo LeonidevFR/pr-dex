@@ -577,6 +577,12 @@ describe('réglages du compte', () => {
  * sans toucher à la date, qui reste la seule autorité en production.
  */
 describe('l’annonce de l’arène', () => {
+  // L'annonce ne se montre qu'avant l'ouverture : ces tests se jouent à une date où l'arène est fermée.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-20T12:00:00Z'))
+  })
+  afterEach(() => vi.useRealTimers())
   it('ne s’affiche pas en démo, où l’arène est ouverte', async () => {
     const w = await mountApp()
     await aller(w, 'Duels')
