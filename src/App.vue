@@ -133,6 +133,7 @@ const monRang = computed(() => {
   return { points: moi?.points ?? 0, rang: moi?.rank ?? 0 }
 })
 const meOpen = computed(() => route.value.name === 'moi')
+const succesOpen = computed(() => meOpen.value && route.value.param === 'succes')
 
 /**
  * L'arène n'ouvre qu'au premier jour de la saison 1. Avant, ses deux écrans — les duels et la
@@ -289,7 +290,7 @@ async function montrerSuivant() {
  * ordre-là, même sans les avoir regardés.
  */
 /**
- * La dernière saison close, avec son classement : le récap l'annonce une fois, et Scores la
+ * La dernière saison close, avec son classement : le récap l'annonce une fois, et Classements la
  * rappelle quelques jours. Le classement est celui de la saison close, lu à part : celui du
  * moment repart de zéro et ne porte plus les noms du podium.
  */
@@ -303,7 +304,7 @@ async function annoncerLaSaison() {
   try { board = (await client.readSeasonLeaderboard(closes[0].season)) ?? [] } catch { /* noms par défaut */ }
   lastSeason.value = { ...closes[0], board }
   // Pas de récap en démo : il s'ouvrait à chaque chargement, avant même qu'on ait vu le jeu.
-  // Le bandeau de Scores suffit à montrer qu'une saison vient de se clore.
+  // Le bandeau de Classements suffit à montrer qu'une saison vient de se clore.
   if (isDemo) return
   if (!(collection.state.value.seenSeasons ?? []).includes(closes[0].season)) seasonRecap.value = lastSeason.value
 }
@@ -351,9 +352,9 @@ const collectionData = () => ({
 const recap = ref(null)
 watch(
   // Une fenêtre à la fois : le récap attend que le duel et la fin de saison soient refermés.
-  () => [view.value, achievements.unannounced.value.length, seasonRecap.value, duelShown.value],
+  () => [succesOpen.value, achievements.unannounced.value.length, seasonRecap.value, duelShown.value],
   ([v, n, saison, duel]) => {
-    if (v !== 'succes' || !n || recap.value || saison || duel) return
+    if (!v || !n || recap.value || saison || duel) return
     recap.value = { items: [...achievements.unannounced.value], first: achievements.isFirstRecap.value }
   },
 )
@@ -363,7 +364,7 @@ const achievementFocus = ref(null)
 let focusSeq = 0
 function openAchievement(code) {
   ritualEntry.value = null
-  router.go('succes')
+  router.go('moi', 'succes')
   achievementFocus.value = { code, seq: ++focusSeq }
 }
 
@@ -830,15 +831,18 @@ useKeyboardNav({
       :points="monRang.points" :rank="monRang.rang"
       :season="arena ? arena.season.value : ''" :arena-open="areneOuverte && !!arena"
       :cartes="mesPlusBelles" @species="(id) => router.go('collection', id)"
-    />
-
+      :tab="succesOpen ? 'succes' : 'fiche'" :succes-badge="achievements.unannounced.value.length"
+      @tab="(t) => router.go('moi', t === 'succes' ? 'succes' : null)"
+    >
+      <template #succes>
     <AchievementsView
-      v-if="view === 'succes'"
       :owned="achievements.owned.value" :counts="achievements.counts.value" :progress="achievements.progress.value"
       :ready="achievements.ready.value" :error="achievements.error.value"
       :focus="achievementFocus" :arena-open="areneOuverte" :gen2-open="gen2Ouverte"
       @retry="achievements.load(dataClient, collectionData)"
     />
+      </template>
+    </MeView>
 
     <transition name="fade">
       <SpeciesSheet

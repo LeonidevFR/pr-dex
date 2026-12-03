@@ -233,7 +233,7 @@ const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
           <span v-else class="muted">Aucun exemplaire choisi</span>
         </span>
         <button v-if="nombre" class="btn-ghost" :disabled="busy" @click="vider">Vider</button>
-        <button class="btn-solid vendre-btn" :disabled="busy || !nombre" @click="apercu = true">
+        <button class="btn-solid btn-creme vendre-btn" :disabled="busy || !nombre" @click="apercu = true">
           Vérifier la vente
         </button>
       </div>
@@ -277,7 +277,7 @@ const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
         </p>
         <div class="vendre-apercu-actions">
           <button class="btn-ghost" @click="apercu = false">Annuler</button>
-          <button class="btn-solid vendre-confirmer" :disabled="busy" @click="vendre">
+          <button class="btn-solid btn-creme vendre-confirmer" :disabled="busy" @click="vendre">
             Vendre pour {{ total }} ₽
           </button>
         </div>

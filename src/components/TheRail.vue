@@ -1,6 +1,6 @@
 <script setup>
 import {
-  Award, LayoutGrid, Menu, Moon, PanelLeftClose, PanelLeftOpen, RefreshCw, SlidersHorizontal, Store, Sun,
+  LayoutGrid, Menu, Moon, PanelLeftClose, PanelLeftOpen, RefreshCw, SlidersHorizontal, Store, Sun,
   Swords, Trophy, User, X,
 } from '@lucide/vue'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
@@ -12,18 +12,19 @@ const props = defineProps({
   syncError: { type: String, default: null }, // 'offline' | 'server' | 'conflict' | 'revoked'
   view: { type: String, default: 'collection' },
   theme: { type: String, default: 'dark' }, // 'light' | 'dark'
-  // Succès débloqués pas encore montrés, rangés dans « Ma fiche » : sans pastille sur son
-  // onglet, le récap attendrait une visite que rien ne suggère.
+  // Succès débloqués pas encore montrés, rangés sous un onglet de « Ma fiche » : sans pastille
+  // sur cette ligne, le récap attendrait une visite que rien ne suggère.
   achievementsBadge: { type: Number, default: 0 },
 })
 const emit = defineEmits(['open', 'settings', 'sync', 'navigate', 'toggle-theme'])
 
 /**
- * Six lieux, dans une barre latérale.
+ * Cinq lieux, dans une barre latérale.
  *
- * La barre du haut en tenait cinq, et à 1 280 px les outils y passaient déjà à la ligne : les
- * succès, rangés faute de place dans « Ma fiche », s'y perdaient au bas d'une longue page. À la
+ * La barre du haut en tenait autant, et à 1 280 px les outils y passaient déjà à la ligne. À la
  * verticale, chaque lieu a sa ligne, son icône et sa pastille, et la liste peut s'allonger.
+ * Les succès n'y ont pas la leur : ils sont un onglet de « Ma fiche », dont la ligne porte la
+ * pastille.
  *
  * L'en-tête garde ce qu'on touche en jouant : le compteur, Ouvrir et la synchro.
  */
@@ -31,8 +32,7 @@ const TABS = [
   ['collection', 'Collection', LayoutGrid],
   ['duels', 'Duels', Swords],
   ['shop', 'Boutique', Store],
-  ['classements', 'Scores', Trophy],
-  ['succes', 'Succès', Award],
+  ['classements', 'Classements', Trophy],
   ['moi', 'Ma fiche', User],
 ]
 
@@ -136,7 +136,7 @@ onUnmounted(() => clearTimeout(cooldownTimer))
       >
         <component :is="icon" class="rail-tab-ico" :size="17" :stroke-width="1.75" aria-hidden="true" />
         <span class="rail-tab-label">{{ label }}</span>
-        <span v-if="key === 'succes' && achievementsBadge" class="rail-tab-pip"><span>{{ achievementsBadge }}</span></span>
+        <span v-if="key === 'moi' && achievementsBadge" class="rail-tab-pip"><span>{{ achievementsBadge }}</span></span>
       </button>
     </nav>
     <div class="side-tools">
