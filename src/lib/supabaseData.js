@@ -9,8 +9,8 @@ export class SupabaseDataError extends Error {
   }
 }
 
-/** Taille d'une page de captures : au plus le plafond par défaut de Supabase (`max_rows`). */
-const CATCHES_PAGE_SIZE = 1000
+/** Taille d'une page : au plus le plafond par défaut de Supabase (`max_rows`). */
+const PAGE_SIZE = 1000
 
 async function query(fn) {
   let result
@@ -23,6 +23,20 @@ async function query(fn) {
   }
   if (result.error) throw new SupabaseDataError('server', result.error.message)
   return result.data
+}
+
+/**
+ * Page par page jusqu'à une page vide : Supabase tronque une réponse à `max_rows` (1000 par
+ * défaut) sans le signaler. `build` doit trier sur un ordre total, sinon les pages se
+ * chevauchent ou sautent des lignes.
+ */
+async function readAll(build) {
+  const all = []
+  for (;;) {
+    const page = await query(() => build().range(all.length, all.length + PAGE_SIZE - 1))
+    if (!page.length) return all
+    all.push(...page)
+  }
 }
 
 /**
@@ -39,28 +53,19 @@ export function createSupabaseClient(userId) {
   }
 
   /**
-   * Page par page jusqu'à une page vide : Supabase tronque une réponse à `max_rows` (1000 par
-   * défaut) sans le signaler. D'un seul tenant, un joueur au-delà de 1000 captures ne voyait
-   * plus ses plus récentes. Le tri (date, id) est total, donc les pages ne se chevauchent pas.
+   * D'un seul tenant, un joueur au-delà de 1000 captures ne voyait plus ses plus récentes.
+   * À date égale, l'ordre d'insertion : c'est celui de `leaderboard_players()`, et les succès
+   * « d'affilée » doivent lire la même suite partout.
    */
-  async function readCatches() {
-    const all = []
-    for (;;) {
-      const page = await query(() =>
-        supabase
-          .from('catches')
-          .select('source, external_id, label, ref, url, date, species, shiny')
-          .eq('user_id', userId)
-          .order('date', { ascending: true })
-          // À date égale, l'ordre d'insertion : c'est celui de `leaderboard_players()`, et les
-          // succès « d'affilée » doivent lire la même suite partout.
-          .order('id', { ascending: true })
-          .range(all.length, all.length + CATCHES_PAGE_SIZE - 1),
-      )
-      if (!page.length) return all
-      all.push(...page)
-    }
-  }
+  const readCatches = () =>
+    readAll(() =>
+      supabase
+        .from('catches')
+        .select('source, external_id, label, ref, url, date, species, shiny')
+        .eq('user_id', userId)
+        .order('date', { ascending: true })
+        .order('id', { ascending: true }),
+    )
 
   /**
    * `seenDuels` et `seenSeasons` vivent en base sous `seen_duels` et `seen_seasons`. Lus et
@@ -126,8 +131,11 @@ export function createSupabaseClient(userId) {
     const [credits, wallet, exemplars] = await Promise.all([
       query(() => supabase.rpc('arena_credits', { uid: userId })),
       query(() => supabase.from('arena_wallet').select('pokedollars').eq('user_id', userId).maybeSingle()),
-      query(() => supabase.from('arena_exemplars')
-        .select('entry_key, level, wins, destroyed_at, sold_at, sold_price').eq('user_id', userId)),
+      // Une ligne par exemplaire vendu, monté ou détruit : un gros vendeur dépasse `max_rows`,
+      // et une lecture tronquée remet en stock des cartes déjà vendues.
+      readAll(() => supabase.from('arena_exemplars')
+        .select('entry_key, level, wins, destroyed_at, sold_at, sold_price').eq('user_id', userId)
+        .order('entry_key', { ascending: true })),
     ])
     return {
       credits: credits ?? 0,
@@ -302,8 +310,9 @@ export function createSupabaseClient(userId) {
    * information à soi, et elle ne regarde personne d'autre.
    */
   const readDestroyed = () =>
-    query(() => supabase.from('arena_exemplars').select('entry_key, level, wins, destroyed_at')
-      .not('destroyed_at', 'is', null).order('destroyed_at', { ascending: false }))
+    readAll(() => supabase.from('arena_exemplars').select('entry_key, level, wins, destroyed_at')
+      .not('destroyed_at', 'is', null).order('destroyed_at', { ascending: false })
+      .order('entry_key', { ascending: true }))
 
   /** Le catalogue vient de la base, jamais des constantes du front : c'est elle qui débite. */
   const readShop = () =>
