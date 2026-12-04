@@ -9,7 +9,9 @@ vi.mock('./supabaseClient.js', () => {
     const b = {
       select: () => b,
       eq: () => b,
+      not: () => b,
       order: () => b,
+      maybeSingle: () => Promise.resolve({ data: { pokedollars: 42 }, error: null }),
       range: (from, to) => {
         db.ranges.push([from, to])
         const end = Math.min(to + 1, from + db.maxRows)
@@ -18,7 +20,7 @@ vi.mock('./supabaseClient.js', () => {
     }
     return b
   }
-  return { supabase: { from: () => builder() } }
+  return { supabase: { from: () => builder(), rpc: () => Promise.resolve({ data: 3, error: null }) } }
 })
 
 const { createSupabaseClient } = await import('./supabaseData.js')
@@ -52,5 +54,29 @@ describe('readCatches', () => {
     db.rows = []
 
     expect(await createSupabaseClient('u1').readCatches()).toEqual([])
+  })
+})
+
+describe('exemplaires d’arène', () => {
+  beforeEach(() => {
+    db.ranges = []
+    db.maxRows = 1000
+  })
+
+  it('readArena rend tous les exemplaires au-delà du plafond, ventes comprises', async () => {
+    db.rows = Array.from({ length: 1205 }, (_, i) => ({ entry_key: `k-${i}`, sold_at: '2026-12-01' }))
+
+    const { exemplars, credits, pokedollars } = await createSupabaseClient('u1').readArena()
+
+    expect(exemplars).toHaveLength(1205)
+    expect(exemplars.filter((e) => e.sold_at)).toHaveLength(1205)
+    expect(credits).toBe(3)
+    expect(pokedollars).toBe(42)
+  })
+
+  it('readDestroyed rend toutes les pertes au-delà du plafond', async () => {
+    db.rows = Array.from({ length: 1001 }, (_, i) => ({ entry_key: `k-${i}`, destroyed_at: '2026-12-01' }))
+
+    expect(await createSupabaseClient('u1').readDestroyed()).toHaveLength(1001)
   })
 })
