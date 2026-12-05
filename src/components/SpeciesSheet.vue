@@ -34,6 +34,11 @@ const props = defineProps({
   arenaFormOf: { type: Function, default: null },
   /** Faux avant l'ouverture : la section Arène (engager, vendre) n'existe pas encore. */
   arenaOpen: { type: Boolean, default: true },
+  /**
+   * Vrai une fois la fusion ouverte (`shared/fusion.js`) : l'évolution se paie en cartes de
+   * l'espèce, `DEX[id].fusion` d'un coup, et les bonbons disparaissent de la fiche.
+   */
+  fusionOpen: { type: Boolean, default: false },
 })
 const emit = defineEmits(['close', 'evolve', 'engage', 'sell'])
 
@@ -89,6 +94,36 @@ function startPicking(target) {
 function cancelPicking() {
   pickingTarget.value = null
   selectedKey.value = null
+  fusionStep.value = false
+  joined.value = []
+}
+
+/**
+ * La fusion se choisit en deux temps. D'abord la carte qui évolue — le porteur, choisi avec le
+ * même sélecteur qu'une évolution aux bonbons : il garde son shiny et ses victoires. Ensuite
+ * celles qui le rejoignent, toutes cochées par le joueur, sans présélection : ce sont des cartes
+ * qui disparaissent.
+ */
+const fusionStep = ref(false)
+const joined = ref([])
+const fusionNeed = computed(() => (species.value.fusion ?? 0) - 1)
+const joinable = computed(() => props.available.filter((e) => e.key !== selectedKey.value))
+const joinedShiny = computed(() => joinable.value.some((e) => e.shiny && joined.value.includes(e.key)))
+
+function toggleJoined(key) {
+  if (joined.value.includes(key)) {
+    joined.value = joined.value.filter((k) => k !== key)
+  } else if (joined.value.length < fusionNeed.value) {
+    joined.value = [...joined.value, key]
+  }
+}
+
+function confirmFuse() {
+  if (!selectedKey.value || joined.value.length !== fusionNeed.value) return
+  const to = pickingTarget.value
+  const keys = [selectedKey.value, ...joined.value]
+  cancelPicking()
+  emit('evolve', { from: props.id, to, keys })
 }
 
 // Le picker peut rester ouvert pendant qu'un `refresh()` change `available` (ex. l'autre
@@ -98,8 +133,10 @@ watch(
   () => props.available,
   (list) => {
     if (!pickingTarget.value) return
+    joined.value = joined.value.filter((k) => list.some((e) => e.key === k))
     if (list.some((e) => e.key === selectedKey.value)) return
     selectedKey.value = list.find((e) => e.shiny)?.key ?? list[0]?.key ?? null
+    fusionStep.value = false
   },
 )
 
@@ -214,7 +251,9 @@ const info = computed(() => SPECIES_INFO[props.id] ?? null)
             <!-- Le coût se lit avec la flèche : « 8 bonbons » pour passer à l'étage suivant. -->
             <div v-if="i" class="line-arrow" aria-hidden="true">
               <MoveRight :size="26" :stroke-width="1.5" />
-              <span class="line-cost">{{ DEX[line[i - 1][0]].cost }} bonbons</span>
+              <span class="line-cost">{{ fusionOpen
+                ? `${DEX[line[i - 1][0]].fusion} cartes`
+                : `${DEX[line[i - 1][0]].cost} bonbons` }}</span>
             </div>
             <div class="line-step">
               <div
@@ -350,7 +389,94 @@ const info = computed(() => SPECIES_INFO[props.id] ?? null)
         </div>
       </div>
 
-      <div v-if="caught && targets.length" class="sect">
+      <div v-if="caught && targets.length && fusionOpen" class="sect">
+        <div class="eyebrow sect-h"><span>Fusion</span></div>
+
+        <template v-if="!pickingTarget">
+          <div class="candy">
+            <div class="candy-meter">
+              <div class="candy-nums"><b>{{ available.length }}</b><i> / {{ species.fusion }} cartes</i></div>
+              <div class="cbar">
+                <div class="cbar-fill" :style="{ width: Math.min(100, available.length / species.fusion * 100) + '%' }"></div>
+              </div>
+            </div>
+            <button
+              v-if="targets.length === 1" class="evo-btn evolve-btn" :disabled="!canEvolve"
+              @click="startPicking(targets[0])"
+            >
+              Choisir la carte qui évolue en {{ DEX[targets[0]].name }}
+            </button>
+          </div>
+          <div v-if="targets.length > 1" class="evo-choices">
+            <button
+              v-for="t in targets" :key="t" class="evo-choice" :disabled="!canEvolve"
+              @click="startPicking(t)"
+            >
+              <img :src="spriteUrl(t)" :alt="DEX[t].name">{{ DEX[t].name }}
+            </button>
+          </div>
+          <p class="muted" style="margin-top:12px">
+            {{ species.fusion }} cartes {{ species.name }} fusionnent en une seule, qui évolue. Elle garde
+            son shiny et ses victoires, et prend le plus haut niveau d’arène des {{ species.fusion }}.
+          </p>
+        </template>
+
+        <template v-else-if="!fusionStep">
+          <p class="picker-q">Quelle carte évolue en {{ DEX[pickingTarget].name }} ?</p>
+          <div class="specimens">
+            <button
+              v-for="e in available" :key="e.key" type="button" class="specimen"
+              :class="{ on: selectedKey === e.key, shiny: e.shiny }" :data-key="e.key"
+              :aria-pressed="selectedKey === e.key ? 'true' : 'false'"
+              :title="e.via === 'catch' ? e.label : 'Évolué depuis ' + DEX[e.from].name"
+              @click="selectedKey = e.key"
+            >
+              <Sparkle v-if="e.shiny" class="specimen-shiny" :size="12" fill="currentColor" aria-label="shiny" />
+              <img :src="spriteUrl(id, e.shiny)" alt="">
+              <span class="specimen-date">{{ shortDate(e.date) }}</span>
+              <span class="specimen-ref mono">{{ shortRef(e) }}</span>
+            </button>
+          </div>
+          <div class="picker-actions">
+            <button class="evo-btn evolve-btn" :disabled="!selectedKey" @click="fusionStep = true">
+              Choisir les {{ fusionNeed }} cartes qui fusionnent avec elle
+            </button>
+            <button class="cancel-btn" @click="cancelPicking">Annuler</button>
+          </div>
+        </template>
+
+        <template v-else>
+          <p class="picker-q">
+            Quelles cartes fusionnent ? <span class="mono muted">{{ joined.length }} / {{ fusionNeed }}</span>
+          </p>
+          <div class="specimens">
+            <button
+              v-for="e in joinable" :key="e.key" type="button" class="specimen"
+              :class="{ on: joined.includes(e.key), shiny: e.shiny }" :data-key="e.key"
+              :aria-pressed="joined.includes(e.key) ? 'true' : 'false'"
+              :disabled="!joined.includes(e.key) && joined.length >= fusionNeed"
+              :title="e.via === 'catch' ? e.label : 'Évolué depuis ' + DEX[e.from].name"
+              @click="toggleJoined(e.key)"
+            >
+              <Sparkle v-if="e.shiny" class="specimen-shiny" :size="12" fill="currentColor" aria-label="shiny" />
+              <img :src="spriteUrl(id, e.shiny)" alt="">
+              <span class="specimen-date">{{ shortDate(e.date) }}</span>
+              <span class="specimen-ref mono">{{ shortRef(e) }}</span>
+            </button>
+          </div>
+          <p v-if="joinedShiny" class="muted fusion-warn" role="status">
+            Une carte shiny est cochée : elle disparaîtra. Seule la carte qui évolue garde son shiny.
+          </p>
+          <div class="picker-actions">
+            <button
+              class="evo-btn evolve-btn" :disabled="joined.length !== fusionNeed" @click="confirmFuse"
+            >Fusionner · {{ species.fusion }} cartes</button>
+            <button class="cancel-btn" @click="fusionStep = false; joined = []">Retour</button>
+          </div>
+        </template>
+      </div>
+
+      <div v-else-if="caught && targets.length" class="sect">
         <div class="eyebrow sect-h"><span>Bonbons {{ DEX[familyOf(id)].name }}</span></div>
 
         <template v-if="!pickingTarget">
@@ -408,7 +534,7 @@ const info = computed(() => SPECIES_INFO[props.id] ?? null)
         </template>
       </div>
 
-      <div v-else-if="caught && !isDeadEnd" class="sect">
+      <div v-else-if="caught && !isDeadEnd && !fusionOpen" class="sect">
         <div class="eyebrow sect-h"><span>Bonbons {{ DEX[familyOf(id)].name }}</span></div>
         <div class="candy">
           <div class="candy-meter">
@@ -426,7 +552,11 @@ const info = computed(() => SPECIES_INFO[props.id] ?? null)
         <div class="reserve">
           <div class="reserve-count mono">{{ entries.length }}</div>
           <div class="reserve-txt">
-            <p class="muted">
+            <p v-if="fusionOpen" class="muted">
+              <b>{{ species.name }}</b> n'a pas d'évolution. Ses cartes en double ne fusionnent pas :
+              elles sont gardées ici.
+            </p>
+            <p v-else class="muted">
               <b>{{ species.name }}</b> n'a pas d'évolution. Ses cartes en double ne rapportent pas de
               bonbons : elles sont gardées ici.
             </p>

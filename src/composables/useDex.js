@@ -14,8 +14,16 @@ import { entryKey } from '../../shared/entry.js'
  *   telles que le serveur les tient. Elles vivaient dans `state.evolutions` ; le serveur les
  *   écrit désormais, et sa clé (`evo:<id>`) remplace l'index du tableau — un identifiant
  *   attribué par la base est stable, un rang dans un tableau ne l'est pas.
+ * @param {Object} [options]
+ * @param {import('vue').Ref<Set<string>>} [options.fusionnes] — clés consommées par une fusion
+ *   aux côtés du porteur (`stock_exits`, motif `fusion`)
+ * @param {import('vue').Ref<boolean>} [options.fusionOuverte] — vrai une fois la fusion ouverte
+ *   (`shared/fusion.js`) : l'évolution se paie alors en exemplaires, plus en bonbons
  */
-export function useDex(catches, state, partis = ref(new Set()), evolutions = ref([])) {
+export function useDex(catches, state, partis = ref(new Set()), evolutions = ref([]), {
+  fusionnes = ref(new Set()),
+  fusionOuverte = ref(false),
+} = {}) {
   const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)
 
   const claimedSet = computed(() => new Set(state.value.claimed))
@@ -74,7 +82,7 @@ export function useDex(catches, state, partis = ref(new Set()), evolutions = ref
   // l'espèce reste acquise pour toujours dans `bySpecies` (le Pokédex garde ce qui a été vu,
   // même si le dernier exemplaire a servi à évoluer).
   const consumedKeys = computed(
-    () => new Set(evolutions.value.map((e) => e.from_key).filter(Boolean)),
+    () => new Set([...evolutions.value.map((e) => e.from_key).filter(Boolean), ...fusionnes.value]),
   )
 
   /**
@@ -120,10 +128,13 @@ export function useDex(catches, state, partis = ref(new Set()), evolutions = ref
   }
 
   // Une évolution consomme un exemplaire précis : sans stock disponible, plus de matière à
-  // évoluer, même si l'espèce reste acquise et même si la famille a encore des bonbons.
+  // évoluer, même si l'espèce reste acquise et même si la famille a encore des bonbons. Une
+  // fois la fusion ouverte, il en faut `DEX[id].fusion` de l'espèce, et les bonbons ne comptent
+  // plus.
   function canEvolve(id) {
     const s = DEX[id]
     if (!s?.to) return false
+    if (fusionOuverte.value) return copyCount(id) >= s.fusion
     if (copyCount(id) < 1) return false
     return candies(id) >= s.cost
   }

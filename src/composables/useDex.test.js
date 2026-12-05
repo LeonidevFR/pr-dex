@@ -556,3 +556,49 @@ describe('ce qui peut être engagé', () => {
     expect(d.engageables.value.some((e) => e.species === 2)).toBe(true)
   })
 })
+
+/**
+ * Après le 1er février, `canEvolve` compte les cartes de l'espèce, plus les bonbons ; et les
+ * cartes consommées par une fusion aux côtés du porteur quittent le stock.
+ */
+describe('fusion', () => {
+  const avec = (catches, { fusionnes = [], evolutions = [] } = {}) => useDex(
+    ref(catches),
+    ref({ claimed: catches.map((c) => K(c.external_id)), spent: {}, evolutions: [] }),
+    ref(new Set()),
+    ref(evolutions),
+    { fusionnes: ref(new Set(fusionnes)), fusionOuverte: ref(true) },
+  )
+
+  it('demande quatre cartes de l’espèce, quels que soient les bonbons', () => {
+    const trois = ['a', 'b', 'c'].map((k) => catchOf(k, 10))
+    expect(avec(trois).canEvolve(10)).toBe(false)
+    expect(avec([...trois, catchOf('d', 10)]).canEvolve(10)).toBe(true)
+  })
+
+  it('demande quatorze Magicarpe', () => {
+    const treize = Array.from({ length: 13 }, (_, i) => catchOf(`m${i}`, 129))
+    expect(avec(treize).canEvolve(129)).toBe(false)
+    expect(avec([...treize, catchOf('m13', 129)]).canEvolve(129)).toBe(true)
+  })
+
+  it('retire du stock les cartes consommées par une fusion', () => {
+    const quatre = ['a', 'b', 'c', 'd'].map((k) => catchOf(k, 10))
+    const d = avec(quatre, {
+      evolutions: [{ id: 1, from_species: 10, to_species: 11, from_key: K('a'), day: '2027-02-01' }],
+      fusionnes: [K('b'), K('c'), K('d')],
+    })
+    expect(d.copyCount(10)).toBe(0)
+    expect(d.copyCount(11)).toBe(1)
+    // L'espèce reste acquise au Pokédex.
+    expect(d.bySpecies.value[10]).toHaveLength(4)
+  })
+
+  it('ne regarde que les bonbons tant que la fusion n’est pas ouverte', () => {
+    const quatre = ['a', 'b', 'c', 'd'].map((k) => catchOf(k, 10))
+    const d = useDex(ref(quatre), ref({ claimed: quatre.map((c) => K(c.external_id)), spent: {}, evolutions: [] }))
+    // 4 cartes × 3 bonbons = 12 ≥ 8 : Chenipan évolue aux bonbons.
+    expect(d.canEvolve(10)).toBe(true)
+    expect(DEX[10].cost).toBe(8)
+  })
+})

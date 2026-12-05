@@ -55,7 +55,7 @@ declare
   v_species int;
   v_tier text;
   v_level int;
-  v_destroyed timestamptz;
+  v_exit text;
   v_foe_species int;
   v_foe_tier text;
   v_foe_level int;
@@ -112,23 +112,18 @@ begin
     raise exception 'arene : exemplaire non possédé (%)', p_entry_key;
   end if;
 
-  -- Consommé par une évolution : sa ligne de capture subsiste, mais l'exemplaire n'existe plus.
-  -- Sans ce contrôle, on pouvait faire évoluer son Pikachu puis engager le Pikachu disparu — un
-  -- duel sans rien à perdre, puisqu'il n'était déjà plus là.
-  if exists (
-    select 1 from public.evolutions where user_id = v_uid and from_key = p_entry_key
-  ) then
-    raise exception 'arene : exemplaire déjà évolué (%)', p_entry_key;
+  -- Sorti du stock, quelle qu'en soit la raison : évolué, fusionné, détruit ou vendu. Une seule
+  -- lecture, `stock_exits`, au lieu d'un contrôle par sortie — c'est en en oubliant une qu'on
+  -- pouvait engager un exemplaire revendu.
+  v_exit := public.dex_exit_reason(v_uid, p_entry_key);
+  if v_exit is not null then
+    raise exception 'arene : exemplaire %', public.dex_exit_label(v_exit, p_entry_key);
   end if;
 
-  select e.level, e.destroyed_at into v_level, v_destroyed
+  select e.level into v_level
   from public.arena_exemplars e
   where e.user_id = v_uid and e.entry_key = p_entry_key;
   v_level := coalesce(v_level, 1);
-
-  if v_destroyed is not null then
-    raise exception 'arene : exemplaire détruit (%)', p_entry_key;
-  end if;
 
   -- Un exemplaire déjà posé sur un autre défi ouvert serait misé deux fois pour n'en perdre
   -- qu'un. Le duel qu'on relève ne compte pas : il appartient au challenger, pas à nous.
@@ -165,10 +160,9 @@ begin
   -- Le palier des deux camps. Celui du challenger se relit de son espèce, elle-même relue de
   -- sa capture : la mise n'est jamais recopiée dans le duel autrement que comme `stake_tier`,
   -- qui portera l'ENJEU et non l'engagement.
-  select c.species into v_foe_species
-  from public.catches c
-  where c.user_id = v_duel.challenger_id
-    and c.source || ':' || c.external_id = v_duel.challenger_key;
+  -- `dex_species_of` et non `catches` seul : un exemplaire obtenu par évolution ou par fusion
+  -- (`evo:<id>`) n'a pas de ligne de capture. Le défi qui le portait était déclaré introuvable.
+  v_foe_species := public.dex_species_of(v_duel.challenger_id, v_duel.challenger_key);
 
   if v_foe_species is null then
     raise exception 'arene : le défi porte un exemplaire introuvable (%)', v_duel.challenger_key;
@@ -487,7 +481,7 @@ declare
   v_species int;
   v_tier text;
   v_level int;
-  v_destroyed timestamptz;
+  v_exit text;
   v_duel_id bigint;
   v_foe_key text;
   v_stake text;
@@ -519,26 +513,21 @@ begin
     raise exception 'arene : exemplaire non possédé (%)', p_entry_key;
   end if;
 
-  -- Consommé par une évolution : sa ligne de capture subsiste, mais l'exemplaire n'existe plus.
-  -- Sans ce contrôle, on pouvait faire évoluer son Pikachu puis engager le Pikachu disparu — un
-  -- duel sans rien à perdre, puisqu'il n'était déjà plus là.
-  if exists (
-    select 1 from public.evolutions where user_id = v_uid and from_key = p_entry_key
-  ) then
-    raise exception 'arene : exemplaire déjà évolué (%)', p_entry_key;
+  -- Sorti du stock, quelle qu'en soit la raison : évolué, fusionné, détruit ou vendu. Une seule
+  -- lecture, `stock_exits`, au lieu d'un contrôle par sortie — c'est en en oubliant une qu'on
+  -- pouvait engager un exemplaire revendu.
+  v_exit := public.dex_exit_reason(v_uid, p_entry_key);
+  if v_exit is not null then
+    raise exception 'arene : exemplaire %', public.dex_exit_label(v_exit, p_entry_key);
   end if;
 
   -- Aucune ligne `arena_exemplars` pour un exemplaire jamais engagé : c'est le cas NORMAL, et
   -- il vaut niveau 1, non détruit. On ne crée pas la ligne ici — un engagement ne change rien
   -- à l'exemplaire tant que le duel n'est pas résolu.
-  select e.level, e.destroyed_at into v_level, v_destroyed
+  select e.level into v_level
   from public.arena_exemplars e
   where e.user_id = v_uid and e.entry_key = p_entry_key;
   v_level := coalesce(v_level, 1);
-
-  if v_destroyed is not null then
-    raise exception 'arene : exemplaire détruit (%)', p_entry_key;
-  end if;
 
   -- Les deux camps sont couverts : un exemplaire immobilisé l'est qu'on ait posté le défi ou
   -- qu'on l'ait relevé. Seuls les duels OUVERTS immobilisent — un duel résolu a rendu son
@@ -806,14 +795,16 @@ begin
     where status = 'open' and created_at < now() - older_than
     for update skip locked
   loop
-    select c.species, coalesce(e.level, 1), s.tier
-      into v_species, v_level, v_tier
-    from public.catches c
-    join public.species_stats s on s.species = c.species
-    left join public.arena_exemplars e
-      on e.user_id = v_duel.challenger_id and e.entry_key = v_duel.challenger_key
-    where c.user_id = v_duel.challenger_id
-      and c.source || ':' || c.external_id = v_duel.challenger_key;
+    -- `dex_species_of` et non `catches` seul : un exemplaire obtenu par évolution ou par fusion
+    -- n'a pas de ligne de capture, et son défi se refermait sans combat.
+    v_species := public.dex_species_of(v_duel.challenger_id, v_duel.challenger_key);
+    v_level := null;
+    v_tier := null;
+    select coalesce(e.level, 1) into v_level
+    from public.arena_exemplars e
+    where e.user_id = v_duel.challenger_id and e.entry_key = v_duel.challenger_key;
+    v_level := coalesce(v_level, 1);
+    select s.tier into v_tier from public.species_stats s where s.species = v_species;
 
     -- Un exemplaire introuvable ne doit pas bloquer le travail planifié pour tous les autres :
     -- le défi est refermé sans gain, et l'exemplaire libéré.
@@ -1068,9 +1059,17 @@ declare
   v_family int;
   v_targets int[];
   v_id bigint;
+  v_exit text;
 begin
   if v_uid is null then
     raise exception 'dex : appel non authentifié';
+  end if;
+
+  -- Depuis l'ouverture de la fusion, une évolution se paie en exemplaires (`dex_fuse`), plus en
+  -- bonbons. Les bonbons ne sont pas effacés — ils ne sont stockés nulle part — ils cessent de
+  -- servir.
+  if public.dex_fusion_open() then
+    raise exception 'dex : l''évolution se fait désormais par fusion';
   end if;
 
   -- Sérialise les évolutions d'un même joueur pour la durée de la transaction.
@@ -1081,17 +1080,12 @@ begin
     raise exception 'dex : exemplaire inconnu (%)', p_from_key;
   end if;
 
-  if exists (select 1 from public.evolutions where user_id = v_uid and from_key = p_from_key) then
-    raise exception 'dex : exemplaire déjà évolué (%)', p_from_key;
-  end if;
-
-  -- Détruit à l'arène : l'exemplaire n'existe plus. Sans ce contrôle, on pouvait perdre un
-  -- duel puis faire évoluer le mort, et ressortir avec un Pokémon plus fort.
-  if exists (
-    select 1 from public.arena_exemplars
-    where user_id = v_uid and entry_key = p_from_key and destroyed_at is not null
-  ) then
-    raise exception 'dex : exemplaire détruit (%)', p_from_key;
+  -- Sorti du stock, quelle qu'en soit la raison. Détruit à l'arène notamment : sans ce
+  -- contrôle, on pouvait perdre un duel puis faire évoluer le mort, et ressortir avec un
+  -- Pokémon plus fort. Vendu aussi, ce que l'ancien contrôle laissait passer.
+  v_exit := public.dex_exit_reason(v_uid, p_from_key);
+  if v_exit is not null then
+    raise exception 'dex : exemplaire %', public.dex_exit_label(v_exit, p_from_key);
   end if;
 
   -- Engagé dans un défi ouvert : il est immobilisé, pas disponible. L'évoluer le ferait
@@ -1126,6 +1120,155 @@ $$;
 
 
 ALTER FUNCTION "public"."dex_evolve"("p_from_key" "text", "p_to" integer, "p_day" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."dex_exit_label"("reason" "text", "entry_key" "text") RETURNS "text"
+    LANGUAGE "sql" IMMUTABLE
+    SET "search_path" TO 'public'
+    AS $$
+  select case dex_exit_label.reason
+           when 'evolution' then 'déjà évolué'
+           when 'fusion' then 'déjà fusionné'
+           when 'destroyed' then 'détruit'
+           when 'sold' then 'déjà vendu'
+           else 'sorti de la collection'
+         end || ' (' || dex_exit_label.entry_key || ')'
+$$;
+
+
+ALTER FUNCTION "public"."dex_exit_label"("reason" "text", "entry_key" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."dex_exit_reason"("uid" "uuid", "entry_key" "text") RETURNS "text"
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select x.reason from public.stock_exits x
+  where x.user_id = dex_exit_reason.uid and x.entry_key = dex_exit_reason.entry_key
+$$;
+
+
+ALTER FUNCTION "public"."dex_exit_reason"("uid" "uuid", "entry_key" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."dex_fuse"("p_keys" "text"[], "p_to" integer, "p_day" "text") RETURNS bigint
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_uid uuid := auth.uid();
+  v_porter text;
+  v_from int;
+  v_n int;
+  v_targets int[];
+  v_key text;
+  v_exit text;
+  v_level int;
+  v_wins int;
+  v_id bigint;
+begin
+  if v_uid is null then
+    raise exception 'dex : appel non authentifié';
+  end if;
+
+  if not public.dex_fusion_open() then
+    raise exception 'dex : la fusion arrive le 1er février';
+  end if;
+
+  -- Sérialise les fusions, évolutions et ventes d'un même joueur. La clé primaire de
+  -- `stock_exits` reste le dernier rempart : deux fusions qui passeraient quand même ne
+  -- pourraient pas consommer le même exemplaire.
+  perform 1 from public.state where user_id = v_uid for update;
+
+  if p_keys is null or cardinality(p_keys) = 0 then
+    raise exception 'dex : aucun exemplaire à fusionner';
+  end if;
+  if cardinality(p_keys) <> (select count(distinct k) from unnest(p_keys) k) then
+    raise exception 'dex : un exemplaire compte deux fois dans la fusion';
+  end if;
+
+  -- Le premier exemplaire est le porteur : celui qui devient l'évolution, avec son shiny et ses
+  -- victoires.
+  v_porter := p_keys[1];
+  v_from := public.dex_species_of(v_uid, v_porter);
+  if v_from is null then
+    raise exception 'dex : exemplaire inconnu (%)', v_porter;
+  end if;
+
+  select fusion_n, targets into v_n, v_targets
+  from public.species_evo where species = v_from;
+
+  if v_n is null or not (p_to = any(v_targets)) then
+    raise exception 'dex : % n''évolue pas en %', v_from, p_to;
+  end if;
+
+  if cardinality(p_keys) <> v_n then
+    raise exception 'dex : la fusion demande % exemplaires (% fournis)', v_n, cardinality(p_keys);
+  end if;
+
+  foreach v_key in array p_keys loop
+    -- Dans l'espèce seulement : quatre Chenipan, pas un mélange de la famille.
+    if public.dex_species_of(v_uid, v_key) is distinct from v_from then
+      raise exception 'dex : exemplaire inconnu ou d''une autre espèce (%)', v_key;
+    end if;
+
+    v_exit := public.dex_exit_reason(v_uid, v_key);
+    if v_exit is not null then
+      raise exception 'dex : exemplaire %', public.dex_exit_label(v_exit, v_key);
+    end if;
+
+    if exists (
+      select 1 from public.arena_duels d
+      where d.status = 'open'
+        and ((d.challenger_id = v_uid and d.challenger_key = v_key)
+          or (d.opponent_id = v_uid and d.opponent_key = v_key))
+    ) then
+      raise exception 'dex : exemplaire engagé à l''arène (%)', v_key;
+    end if;
+  end loop;
+
+  -- Le niveau est le plus haut des quatre, pas leur somme : additionner les niveaux revendrait
+  -- des niveaux contre des cartes (spec, § 4). Les victoires sont celles du porteur.
+  select max(coalesce(x.level, 1)) into v_level
+  from unnest(p_keys) k
+  left join public.arena_exemplars x on x.user_id = v_uid and x.entry_key = k;
+
+  select x.wins into v_wins
+  from public.arena_exemplars x
+  where x.user_id = v_uid and x.entry_key = v_porter;
+  v_wins := coalesce(v_wins, 0);
+
+  -- Le porteur sort par le trigger de `evolutions` (motif `evolution`), les autres ici.
+  insert into public.evolutions (user_id, from_species, to_species, from_key, day)
+  values (v_uid, v_from, p_to, v_porter, p_day)
+  returning id into v_id;
+
+  insert into public.stock_exits (user_id, entry_key, reason, evolution_id)
+  select v_uid, k, 'fusion', v_id from unnest(p_keys[2:]) k;
+
+  if v_level > 1 or v_wins > 0 then
+    insert into public.arena_exemplars (user_id, entry_key, level, wins)
+    values (v_uid, 'evo:' || v_id, v_level, v_wins);
+  end if;
+
+  return v_id;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."dex_fuse"("p_keys" "text"[], "p_to" integer, "p_day" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."dex_fusion_open"() RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select now() >= coalesce((select opens_at from public.fusion_opening),
+                           timestamptz '2027-02-01 00:00:00 Europe/Paris')
+$$;
+
+
+ALTER FUNCTION "public"."dex_fusion_open"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."dex_sale_price"("species" integer, "level" integer, "shiny" boolean) RETURNS integer
@@ -1179,16 +1322,12 @@ begin
       raise exception 'dex : exemplaire inconnu (%)', v_key;
     end if;
 
-    if exists (
-      select 1 from public.arena_exemplars
-      where user_id = v_uid and entry_key = v_key
-        and (sold_at is not null or destroyed_at is not null)
-    ) then
-      raise exception 'dex : cet exemplaire a déjà quitté ta collection (%)', v_key;
+    if public.dex_exit_reason(v_uid, v_key) in ('evolution', 'fusion') then
+      raise exception 'dex : cet exemplaire a servi à une évolution (%)', v_key;
     end if;
 
-    if exists (select 1 from public.evolutions where user_id = v_uid and from_key = v_key) then
-      raise exception 'dex : cet exemplaire a servi à une évolution (%)', v_key;
+    if public.dex_exit_reason(v_uid, v_key) is not null then
+      raise exception 'dex : cet exemplaire a déjà quitté ta collection (%)', v_key;
     end if;
 
     -- Engagé dans un défi ouvert : immobilisé, pas disponible. Le vendre le ferait disparaître
@@ -1292,23 +1431,8 @@ CREATE OR REPLACE FUNCTION "public"."dex_stock"("uid" "uuid", "species" integer)
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
-  with tout as (
-    select c.source || ':' || c.external_id as entry_key
-    from public.catches c
-    where c.user_id = dex_stock.uid and c.species = dex_stock.species
-    union all
-    select 'evo:' || v.id
-    from public.evolutions v
-    where v.user_id = dex_stock.uid and v.to_species = dex_stock.species
-  )
-  select count(*) :: int from tout t
-  where not exists (
-          select 1 from public.evolutions e
-          where e.user_id = dex_stock.uid and e.from_key = t.entry_key)
-    and not exists (
-          select 1 from public.arena_exemplars x
-          where x.user_id = dex_stock.uid and x.entry_key = t.entry_key
-            and (x.destroyed_at is not null or x.sold_at is not null))
+  select count(*) :: int from public.owned_exemplars o
+  where o.user_id = dex_stock.uid and o.species = dex_stock.species
 $$;
 
 
@@ -1409,6 +1533,32 @@ $$;
 ALTER FUNCTION "public"."handle_removed_identity"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."hook_before_user_created"("event" "jsonb") RETURNS "jsonb"
+    LANGUAGE "plpgsql" STABLE
+    SET "search_path" TO ''
+    AS $$
+declare
+  u jsonb := event -> 'user';
+  claim text := 'https://slack.com/team_id';
+begin
+  if u -> 'app_metadata' ->> 'provider' = 'slack_oidc'
+    and 'T04HSC3TM' in (
+      u -> 'user_metadata' -> 'custom_claims' ->> claim,
+      u -> 'identities' -> 0 -> 'identity_data' -> 'custom_claims' ->> claim
+    ) then
+    return '{}'::jsonb;
+  end if;
+  return jsonb_build_object('error', jsonb_build_object(
+    'http_code', 403,
+    'message', 'PR·DEX est réservé à l''équipe Guest Suite : un premier accès passe par son Slack.'
+  ));
+end;
+$$;
+
+
+ALTER FUNCTION "public"."hook_before_user_created"("event" "jsonb") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."leaderboard_players"() RETURNS TABLE("login" "text", "avatar_url" "text", "is_me" boolean, "catches" "jsonb", "evolutions" "jsonb", "achievements" integer)
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -1460,6 +1610,52 @@ $$;
 
 
 ALTER FUNCTION "public"."leaderboard_players"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."stock_exits_from_arena"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  if tg_op in ('UPDATE', 'DELETE') then
+    if old.destroyed_at is not null and (tg_op = 'DELETE' or new.destroyed_at is null) then
+      delete from public.stock_exits
+      where user_id = old.user_id and entry_key = old.entry_key and reason = 'destroyed';
+    end if;
+    if old.sold_at is not null and (tg_op = 'DELETE' or new.sold_at is null) then
+      delete from public.stock_exits
+      where user_id = old.user_id and entry_key = old.entry_key and reason = 'sold';
+    end if;
+  end if;
+  if tg_op in ('INSERT', 'UPDATE') then
+    if new.destroyed_at is not null and (tg_op = 'INSERT' or old.destroyed_at is null) then
+      insert into public.stock_exits (user_id, entry_key, reason, created_at)
+      values (new.user_id, new.entry_key, 'destroyed', new.destroyed_at);
+    end if;
+    if new.sold_at is not null and (tg_op = 'INSERT' or old.sold_at is null) then
+      insert into public.stock_exits (user_id, entry_key, reason, created_at)
+      values (new.user_id, new.entry_key, 'sold', new.sold_at);
+    end if;
+  end if;
+  return null;
+end $$;
+
+
+ALTER FUNCTION "public"."stock_exits_from_arena"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."stock_exits_from_evolution"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  insert into public.stock_exits (user_id, entry_key, reason, evolution_id)
+  values (new.user_id, new.from_key, 'evolution', new.id);
+  return new;
+end $$;
+
+
+ALTER FUNCTION "public"."stock_exits_from_evolution"() OWNER TO "postgres";
 
 SET default_tablespace = '';
 
@@ -1811,6 +2007,16 @@ ALTER TABLE "public"."evolutions" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDEN
 
 
 
+CREATE TABLE IF NOT EXISTS "public"."fusion_opening" (
+    "id" boolean DEFAULT true NOT NULL,
+    "opens_at" timestamp with time zone NOT NULL,
+    CONSTRAINT "fusion_opening_id_check" CHECK ("id")
+);
+
+
+ALTER TABLE "public"."fusion_opening" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."gen2_opening" (
     "id" boolean DEFAULT true NOT NULL,
     "opens_at" timestamp with time zone NOT NULL,
@@ -1821,11 +2027,51 @@ CREATE TABLE IF NOT EXISTS "public"."gen2_opening" (
 ALTER TABLE "public"."gen2_opening" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."stock_exits" (
+    "user_id" "uuid" NOT NULL,
+    "entry_key" "text" NOT NULL,
+    "reason" "text" NOT NULL,
+    "evolution_id" bigint,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "stock_exits_evolution_liee" CHECK ((("reason" = ANY (ARRAY['evolution'::"text", 'fusion'::"text"])) = ("evolution_id" IS NOT NULL))),
+    CONSTRAINT "stock_exits_reason_check" CHECK (("reason" = ANY (ARRAY['evolution'::"text", 'fusion'::"text", 'destroyed'::"text", 'sold'::"text"])))
+);
+
+
+ALTER TABLE "public"."stock_exits" OWNER TO "postgres";
+
+
+CREATE OR REPLACE VIEW "public"."owned_exemplars" WITH ("security_invoker"='true') AS
+ SELECT "user_id",
+    "entry_key",
+    "species",
+    "via"
+   FROM ( SELECT "c"."user_id",
+            (("c"."source" || ':'::"text") || "c"."external_id") AS "entry_key",
+            "c"."species",
+            'catch'::"text" AS "via"
+           FROM "public"."catches" "c"
+        UNION ALL
+         SELECT "v"."user_id",
+            ('evo:'::"text" || "v"."id"),
+            "v"."to_species",
+            'evo'::"text"
+           FROM "public"."evolutions" "v") "t"
+  WHERE (NOT (EXISTS ( SELECT 1
+           FROM "public"."stock_exits" "x"
+          WHERE (("x"."user_id" = "t"."user_id") AND ("x"."entry_key" = "t"."entry_key")))));
+
+
+ALTER VIEW "public"."owned_exemplars" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."species_evo" (
     "species" integer NOT NULL,
     "family" integer NOT NULL,
     "cost" integer,
-    "targets" integer[] DEFAULT '{}'::integer[] NOT NULL
+    "targets" integer[] DEFAULT '{}'::integer[] NOT NULL,
+    "fusion_n" integer,
+    CONSTRAINT "species_evo_fusion_n_check" CHECK ((("fusion_n" IS NULL) OR ("fusion_n" >= 2)))
 );
 
 
@@ -1953,6 +2199,11 @@ ALTER TABLE ONLY "public"."evolutions"
 
 
 
+ALTER TABLE ONLY "public"."fusion_opening"
+    ADD CONSTRAINT "fusion_opening_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."gen2_opening"
     ADD CONSTRAINT "gen2_opening_pkey" PRIMARY KEY ("id");
 
@@ -1988,6 +2239,11 @@ ALTER TABLE ONLY "public"."state"
 
 
 
+ALTER TABLE ONLY "public"."stock_exits"
+    ADD CONSTRAINT "stock_exits_pkey" PRIMARY KEY ("user_id", "entry_key");
+
+
+
 ALTER TABLE ONLY "public"."team_cards"
     ADD CONSTRAINT "team_cards_pkey" PRIMARY KEY ("id");
 
@@ -2020,6 +2276,14 @@ CREATE INDEX "arena_duels_opponent_idx" ON "public"."arena_duels" USING "btree" 
 
 
 CREATE INDEX "evolutions_user_idx" ON "public"."evolutions" USING "btree" ("user_id");
+
+
+
+CREATE OR REPLACE TRIGGER "stock_exits_arena" AFTER INSERT OR DELETE OR UPDATE OF "destroyed_at", "sold_at" ON "public"."arena_exemplars" FOR EACH ROW EXECUTE FUNCTION "public"."stock_exits_from_arena"();
+
+
+
+CREATE OR REPLACE TRIGGER "stock_exits_evolution" AFTER INSERT ON "public"."evolutions" FOR EACH ROW EXECUTE FUNCTION "public"."stock_exits_from_evolution"();
 
 
 
@@ -2100,6 +2364,16 @@ ALTER TABLE ONLY "public"."profiles"
 
 ALTER TABLE ONLY "public"."state"
     ADD CONSTRAINT "state_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "auth"."users"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."stock_exits"
+    ADD CONSTRAINT "stock_exits_evolution_id_fkey" FOREIGN KEY ("evolution_id") REFERENCES "public"."evolutions"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."stock_exits"
+    ADD CONSTRAINT "stock_exits_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "auth"."users"("id") ON DELETE CASCADE;
 
 
 
@@ -2205,6 +2479,9 @@ CREATE POLICY "evolutions_select_own" ON "public"."evolutions" FOR SELECT USING 
 
 
 
+ALTER TABLE "public"."fusion_opening" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."gen2_opening" ENABLE ROW LEVEL SECURITY;
 
 
@@ -2244,6 +2521,13 @@ CREATE POLICY "state_select_own" ON "public"."state" FOR SELECT USING (("auth"."
 
 
 CREATE POLICY "state_update_own" ON "public"."state" FOR UPDATE USING (("auth"."uid"() = "user_id"));
+
+
+
+ALTER TABLE "public"."stock_exits" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "stock_exits_select_own" ON "public"."stock_exits" FOR SELECT USING (("auth"."uid"() = "user_id"));
 
 
 
@@ -2428,6 +2712,27 @@ GRANT ALL ON FUNCTION "public"."dex_evolve"("p_from_key" "text", "p_to" integer,
 
 
 
+REVOKE ALL ON FUNCTION "public"."dex_exit_label"("reason" "text", "entry_key" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."dex_exit_label"("reason" "text", "entry_key" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."dex_exit_reason"("uid" "uuid", "entry_key" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."dex_exit_reason"("uid" "uuid", "entry_key" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."dex_fuse"("p_keys" "text"[], "p_to" integer, "p_day" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."dex_fuse"("p_keys" "text"[], "p_to" integer, "p_day" "text") TO "service_role";
+GRANT ALL ON FUNCTION "public"."dex_fuse"("p_keys" "text"[], "p_to" integer, "p_day" "text") TO "authenticated";
+
+
+
+REVOKE ALL ON FUNCTION "public"."dex_fusion_open"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."dex_fusion_open"() TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."dex_sale_price"("species" integer, "level" integer, "shiny" boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."dex_sale_price"("species" integer, "level" integer, "shiny" boolean) TO "service_role";
 
@@ -2464,27 +2769,43 @@ GRANT ALL ON FUNCTION "public"."fnv1a"("input" "text") TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."handle_new_identity"() TO "anon";
+REVOKE ALL ON FUNCTION "public"."handle_new_identity"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."handle_new_identity"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."handle_new_identity"() TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."handle_new_user"() TO "anon";
+REVOKE ALL ON FUNCTION "public"."handle_new_user"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."handle_new_user"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."handle_new_user"() TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."handle_removed_identity"() TO "anon";
+REVOKE ALL ON FUNCTION "public"."handle_removed_identity"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."handle_removed_identity"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."handle_removed_identity"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."hook_before_user_created"("event" "jsonb") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."hook_before_user_created"("event" "jsonb") TO "service_role";
+GRANT ALL ON FUNCTION "public"."hook_before_user_created"("event" "jsonb") TO "supabase_auth_admin";
 
 
 
 REVOKE ALL ON FUNCTION "public"."leaderboard_players"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."leaderboard_players"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."leaderboard_players"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."stock_exits_from_arena"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."stock_exits_from_arena"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."stock_exits_from_evolution"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."stock_exits_from_evolution"() TO "service_role";
 
 
 
@@ -2511,7 +2832,6 @@ GRANT SELECT ON TABLE "public"."arena_exemplars" TO "authenticated";
 
 
 
-GRANT ALL ON TABLE "public"."identities" TO "anon";
 GRANT ALL ON TABLE "public"."identities" TO "authenticated";
 GRANT ALL ON TABLE "public"."identities" TO "service_role";
 
@@ -2555,7 +2875,6 @@ GRANT SELECT ON TABLE "public"."arena_players" TO "authenticated";
 
 
 
-GRANT ALL ON TABLE "public"."catches" TO "anon";
 GRANT ALL ON TABLE "public"."catches" TO "authenticated";
 GRANT ALL ON TABLE "public"."catches" TO "service_role";
 
@@ -2571,15 +2890,29 @@ GRANT SELECT ON TABLE "public"."evolutions" TO "authenticated";
 
 
 
-GRANT ALL ON TABLE "public"."profiles" TO "anon";
 GRANT ALL ON TABLE "public"."profiles" TO "authenticated";
 GRANT ALL ON TABLE "public"."profiles" TO "service_role";
 
 
 
-GRANT ALL ON TABLE "public"."state" TO "anon";
-GRANT ALL ON TABLE "public"."state" TO "authenticated";
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."state" TO "authenticated";
 GRANT ALL ON TABLE "public"."state" TO "service_role";
+
+
+
+GRANT UPDATE("claimed") ON TABLE "public"."state" TO "authenticated";
+
+
+
+GRANT UPDATE("version") ON TABLE "public"."state" TO "authenticated";
+
+
+
+GRANT UPDATE("seen_duels") ON TABLE "public"."state" TO "authenticated";
+
+
+
+GRANT UPDATE("seen_seasons") ON TABLE "public"."state" TO "authenticated";
 
 
 
@@ -2608,7 +2941,6 @@ GRANT SELECT ON TABLE "public"."arena_wallet" TO "authenticated";
 
 
 
-GRANT ALL ON SEQUENCE "public"."catches_id_seq" TO "anon";
 GRANT ALL ON SEQUENCE "public"."catches_id_seq" TO "authenticated";
 GRANT ALL ON SEQUENCE "public"."catches_id_seq" TO "service_role";
 
@@ -2618,7 +2950,21 @@ GRANT ALL ON SEQUENCE "public"."evolutions_id_seq" TO "service_role";
 
 
 
+GRANT ALL ON TABLE "public"."fusion_opening" TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."gen2_opening" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."stock_exits" TO "service_role";
+GRANT SELECT ON TABLE "public"."stock_exits" TO "authenticated";
+
+
+
+GRANT ALL ON TABLE "public"."owned_exemplars" TO "service_role";
+GRANT SELECT ON TABLE "public"."owned_exemplars" TO "authenticated";
 
 
 
@@ -2641,7 +2987,6 @@ GRANT UPDATE("opened_at") ON TABLE "public"."team_cards" TO "authenticated";
 
 
 
-GRANT ALL ON SEQUENCE "public"."team_cards_id_seq" TO "anon";
 GRANT ALL ON SEQUENCE "public"."team_cards_id_seq" TO "authenticated";
 GRANT ALL ON SEQUENCE "public"."team_cards_id_seq" TO "service_role";
 
@@ -2653,8 +2998,6 @@ GRANT SELECT ON TABLE "public"."team_members" TO "authenticated";
 
 
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "postgres";
-ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "anon";
-ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "authenticated";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "service_role";
 
 
@@ -2663,8 +3006,6 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQ
 
 
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "postgres";
-ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "anon";
-ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "authenticated";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "service_role";
 
 
@@ -2673,8 +3014,6 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUN
 
 
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "postgres";
-ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "anon";
-ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "authenticated";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "service_role";
 
 

@@ -394,6 +394,8 @@ export function demoArena(catches, ouvertes = []) {
   const destroyed = new Set()
   /** Les exemplaires revendus, et à quel prix — comme `sold_at`/`sold_price` en base. */
   const sold = new Map()
+  /** Les exemplaires consommés par une fusion aux côtés du porteur — `stock_exits`, motif `fusion`. */
+  const fusionnes = new Set()
   const duels = new Map()
   /** Ses propres défis postés. Pluriel : on peut en poster autant qu'on a de crédits. */
   const miens = []
@@ -431,7 +433,7 @@ export function demoArena(catches, ouvertes = []) {
     ...catches.filter((c) => c.species === species).map((c) => entryKey(c.source, c.external_id)),
     ...evolutions.filter((e) => e.to_species === species).map((e) => `evo:${e.id}`),
   ].filter((k) => !evolutions.some((e) => e.from_key === k)
-    && !destroyed.has(k) && !sold.has(k) && !encours.has(k)).length
+    && !destroyed.has(k) && !sold.has(k) && !fusionnes.has(k) && !encours.has(k)).length
 
   // Un champion déjà aguerri dans la main de départ : sans lui, tout est au niveau 1 et l'effet
   // du niveau sur un duel reste invisible à l'essai.
@@ -634,7 +636,7 @@ export function demoArena(catches, ouvertes = []) {
       for (const key of uniques) {
         const ex = exemplaireDe(key)
         if (!ex) throw new Error(`dex : exemplaire inconnu (${key})`)
-        if (sold.has(key) || encours.has(key) || destroyed.has(key)) {
+        if (sold.has(key) || encours.has(key) || destroyed.has(key) || fusionnes.has(key)) {
           throw new Error(`dex : cet exemplaire a déjà quitté ta collection (${key})`)
         }
         if (evolutions.some((e) => e.from_key === key)) {
@@ -684,6 +686,34 @@ export function demoArena(catches, ouvertes = []) {
       evolutions.push({ id, from_species: espece, to_species: to, from_key: fromKey, day })
       return id
     },
+
+    /** Les mêmes refus que `dex_fuse`, dans le même ordre. Le porteur est `keys[0]`. */
+    fuse: async (keys, to, day) => {
+      if (!keys?.length) throw new Error('dex : aucun exemplaire à fusionner')
+      if (new Set(keys).size !== keys.length) throw new Error('dex : un exemplaire compte deux fois dans la fusion')
+      const espece = exemplaireDe(keys[0])?.species
+      if (espece == null) throw new Error(`dex : exemplaire inconnu (${keys[0]})`)
+      const cibles = DEX[espece]?.to
+      const permises = cibles ? (Array.isArray(cibles) ? cibles : [cibles]) : []
+      if (!permises.includes(to)) throw new Error(`dex : ${espece} n'évolue pas en ${to}`)
+      const n = DEX[espece].fusion
+      if (keys.length !== n) throw new Error(`dex : la fusion demande ${n} exemplaires (${keys.length} fournis)`)
+      for (const k of keys) {
+        if (exemplaireDe(k)?.species !== espece) throw new Error(`dex : exemplaire inconnu ou d'une autre espèce (${k})`)
+        if (evolutions.some((e) => e.from_key === k)) throw new Error(`dex : exemplaire déjà évolué (${k})`)
+        if (fusionnes.has(k)) throw new Error(`dex : exemplaire déjà fusionné (${k})`)
+        if (destroyed.has(k)) throw new Error(`dex : exemplaire détruit (${k})`)
+        if (sold.has(k)) throw new Error(`dex : exemplaire déjà vendu (${k})`)
+      }
+      const id = evolutions.length + 1
+      evolutions.push({ id, from_species: espece, to_species: to, from_key: keys[0], day })
+      for (const k of keys.slice(1)) fusionnes.add(k)
+      const niveau = Math.max(...keys.map((k) => levels.get(k) ?? 1))
+      if (niveau > 1) levels.set(`evo:${id}`, niveau)
+      return id
+    },
+
+    readExits: async () => [...fusionnes].map((entry_key) => ({ entry_key, reason: 'fusion' })),
 
     readMyDuels: async () => [...duels.values()]
       .sort((a, b) => b.id - a.id)

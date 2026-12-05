@@ -14,7 +14,8 @@ const props = defineProps({
   isNew: { type: Boolean, default: false },
   // Solde de la famille APRÈS la dépense, à l'inverse : ici on veut ce qu'il reste,
   // pas ce qui vient d'être gagné.
-  candies: { type: Number, required: true },
+  // `null` une fois la fusion ouverte : les bonbons ne servent plus, la note n'en parle plus.
+  candies: { type: Number, default: null },
 })
 defineEmits(['done'])
 
@@ -55,8 +56,8 @@ onUnmounted(() => clearTimeout(focusTimer))
         <span v-if="shiny" class="chip shiny-chip"><Sparkle :size="11" fill="currentColor" aria-hidden="true" />Shiny</span>
       </div>
       <div class="reveal-note mono">
-        {{ isNew ? 'Nouveau dans ton Pokédex' : 'Déjà dans ton Pokédex' }} ·
-        il reste {{ candies }} bonbon{{ candies > 1 ? 's' : '' }} <b>{{ family.name }}</b>
+        {{ isNew ? 'Nouveau dans ton Pokédex' : 'Déjà dans ton Pokédex' }}<template v-if="candies !== null"> ·
+        il reste {{ candies }} bonbon{{ candies > 1 ? 's' : '' }} <b>{{ family.name }}</b></template>
       </div>
       <button ref="nextEl" class="next-btn" style="margin-top:20px" @click="$emit('done')">Voir la collection</button>
     </div>
