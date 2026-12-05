@@ -89,13 +89,8 @@ watch(
 </script>
 
 <template>
-  <section class="view">
-    <div class="view-head">
-      <div>
-        <h1 class="view-title">Succès</h1>
-      </div>
-    </div>
-
+  <!-- Sans titre ni cadre de page : c'est un onglet de « Ma fiche », qui porte l'un et l'autre. -->
+  <div class="succes">
     <div v-if="error" class="board-error">
       <p>{{ error }}</p>
       <button class="btn-ghost" @click="$emit('retry')">Réessayer</button>
@@ -158,5 +153,5 @@ watch(
         </ul>
       </template>
     </div>
-  </section>
+  </div>
 </template>

@@ -343,7 +343,7 @@ describe('la saison', () => {
 
   it('s’ouvre à son adresse depuis le rail', async () => {
     const w = await mountApp()
-    await aller(w, 'Scores')
+    await aller(w, 'Classements')
     await flushPromises()
     expect(location.pathname).toBe('/classements')
     // L'arène est ouverte en démonstration : la collection d'abord, la saison dans son onglet.
@@ -514,7 +514,7 @@ describe('vues', () => {
 
   it('passe à l’équipe au clic sur l’onglet, et la planche disparaît', async () => {
     const w = await mountApp()
-    await tab(w, 'Scores').trigger('click')
+    await tab(w, 'Classements').trigger('click')
     await flushPromises()
     expect(w.find('.tray').exists()).toBe(false)
     expect(w.find('.view-title').text()).toBe('Classements')
@@ -522,15 +522,15 @@ describe('vues', () => {
 
   it('Échap ne change pas de vue', async () => {
     const w = await mountApp()
-    await tab(w, 'Scores').trigger('click')
+    await tab(w, 'Classements').trigger('click')
     press('Escape')
     await flushPromises()
-    expect(tab(w, 'Scores').classes()).toContain('active')
+    expect(tab(w, 'Classements').classes()).toContain('active')
   })
 
   it('Espace n’ouvre pas de pli depuis l’équipe', async () => {
     const w = await mountApp()
-    await tab(w, 'Scores').trigger('click')
+    await tab(w, 'Classements').trigger('click')
     document.activeElement?.blur()
     press(' ')
     await flushPromises()
@@ -611,7 +611,7 @@ describe('l’annonce de l’arène', () => {
    * une arène qui n'a pas ouvert.
    */
   it('laisse les classements et « Moi » ouverts, réduits à la collection', async () => {
-    for (const [lieu, attendu] of [['Scores', '.board-table'], ['Ma fiche', '[data-stat="species"]']]) {
+    for (const [lieu, attendu] of [['Classements', '.board-table'], ['Ma fiche', '[data-stat="species"]']]) {
       window.history.replaceState({}, '', '/?demo&teaser')
       const w = await mountApp()
       await aller(w, lieu)
@@ -686,6 +686,7 @@ describe('succès', () => {
   })
   afterEach(() => vi.useRealTimers())
   const tabOf = (w, label) => w.findAll('.rail-tab').find((t) => t.text().startsWith(label))
+  const ongletOf = (w, label) => w.findAll('.onglet').find((t) => t.text().startsWith(label))
   // Les succès se chargent après la collection, sans la bloquer : on attend la pastille.
   async function untilBadge(w) {
     for (let i = 0; i < 50 && !w.find('.rail-tab-pip').exists(); i++) {
@@ -695,10 +696,12 @@ describe('succès', () => {
     expect(w.find('.rail-tab-pip').text()).toBe('13')
   }
 
-  it('ouvre le récap des succès déjà acquis à l’arrivée sur « Succès », une seule fois', async () => {
+  it('ouvre le récap des succès déjà acquis à l’arrivée sur l’onglet Succès de Ma fiche, une seule fois', async () => {
     const w = await mountApp()
     await untilBadge(w)
-    await tabOf(w, 'Succès').trigger('click')
+    await tabOf(w, 'Ma fiche').trigger('click')
+    await flushPromises()
+    await ongletOf(w, 'Succès').trigger('click')
     await flushPromises()
     expect(w.find('.ach-recap-title').text()).toBe('Tu avais déjà 13 succès')
     await w.find('.ach-recap-close').trigger('click')
@@ -711,7 +714,9 @@ describe('succès', () => {
   it('Échap ferme le récap', async () => {
     const w = await mountApp()
     await untilBadge(w)
-    await tabOf(w, 'Succès').trigger('click')
+    await tabOf(w, 'Ma fiche').trigger('click')
+    await flushPromises()
+    await ongletOf(w, 'Succès').trigger('click')
     await flushPromises()
     press('Escape')
     await flushPromises()
@@ -769,7 +774,8 @@ describe('succès', () => {
     await w.find('.ach-toast-open').trigger('click')
     await flushPromises()
     expect(w.find('.ritual').exists()).toBe(false)
-    expect(tabOf(w, 'Succès').classes()).toContain('active')
+    expect(tabOf(w, 'Ma fiche').classes()).toContain('active')
+    expect(ongletOf(w, 'Succès').classes()).toContain('active')
     await w.find('.ach-recap-close').trigger('click')
     await flushPromises()
     expect(w.find('[data-code="on-top"]').classes()).toContain('focused')

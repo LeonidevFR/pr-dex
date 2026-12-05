@@ -277,7 +277,7 @@ function take(duelId) {
   <div v-if="myOpen.length" class="sect">
     <div class="eyebrow sect-h">
       <span>{{ myOpen.length > 1 ? 'Tes défis en cours' : 'Ton défi en cours' }}</span>
-      <span v-if="myOpen.length > 1" class="mono" style="font-size:11px;color:var(--fg-3)">
+      <span v-if="myOpen.length > 1" class="mono" style="font-size:12px;color:var(--fg-3)">
         {{ myOpen.length }} exemplaires immobilisés
       </span>
     </div>
@@ -350,13 +350,13 @@ function take(duelId) {
       </dl>
 
       <div v-if="target" class="table-actions">
-        <button class="btn-solid" :disabled="busy" @click="take(target.id)">
+        <button class="btn-solid btn-creme" :disabled="busy" @click="take(target.id)">
           Relever le défi de {{ target.login ?? 'ce collègue' }}
         </button>
         <button class="btn-ghost" :disabled="busy" @click="target = null">Annuler</button>
       </div>
       <div v-else class="table-actions">
-        <button class="btn-solid" :disabled="busy" @click="play(false)">Poster un défi</button>
+        <button class="btn-solid btn-creme" :disabled="busy" @click="play(false)">Poster un défi</button>
         <button class="btn-ghost" :disabled="busy" @click="play(true)">Affronter l’ordinateur</button>
       </div>
     </div>
@@ -463,7 +463,7 @@ function take(duelId) {
   <div class="sect">
     <p class="muted">
       Le classement, le badge en jeu et ce qui reste à jouer sont dans l’onglet Saison de la page
-      <a :href="routePath({ name: 'classements', param: 'saison' })" @click.prevent="emit('navigate', 'classements', 'saison')">Scores</a>.
+      <a :href="routePath({ name: 'classements', param: 'saison' })" @click.prevent="emit('navigate', 'classements', 'saison')">Classements</a>.
     </p>
   </div>
 

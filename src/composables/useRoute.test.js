@@ -59,6 +59,14 @@ describe('parseRoute', () => {
     expect(parseRoute('/shop/nimporte', '/')).toEqual({ name: 'shop', param: null })
   })
 
+  // Les succès avaient leur adresse ; elle mène désormais à l'onglet qui les porte.
+  it('range les succès sous Ma fiche, ancienne adresse comprise', () => {
+    expect(parseRoute('/moi/succes', '/')).toEqual({ name: 'moi', param: 'succes' })
+    expect(parseRoute('/succes', '/')).toEqual({ name: 'moi', param: 'succes' })
+    expect(parseRoute('/moi/nimporte', '/')).toEqual({ name: 'moi', param: null })
+    expect(routePath({ name: 'moi', param: 'succes' }, '/')).toBe('/moi/succes')
+  })
+
   it('ignore un paramètre sur un lieu qui n’en prend pas', () => {
     expect(parse('/pr-dex/duels/42')).toEqual({ name: 'duels', param: null })
   })
