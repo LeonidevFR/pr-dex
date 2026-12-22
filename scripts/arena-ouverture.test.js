@@ -126,4 +126,43 @@ describe.skipIf(!disponible)('ouverture de la Gen 2', () => {
       }
     })
   })
+
+  // L'ordinateur tire dans `species_stats`, qui connaît les deux générations dès le merge. La
+  // pile locale ouvre la Gen 2 : sans remettre la date, aucun test ne verrait la fuite.
+  const especesOrdinateur = (ouvertureGen2) => withDb(async (c) => {
+    await c.query('begin')
+    try {
+      if (ouvertureGen2) await c.query('update public.gen2_opening set opens_at = $1', [ouvertureGen2])
+      else await c.query('delete from public.gen2_opening')
+      const { rows } = await c.query(`
+        select p.foe_species, p.foe_tier, s.tier
+        from generate_series(1, 500) g
+        cross join lateral public.arena_computer_pick('duel:' || g, 10) p
+        join public.species_stats s on s.species = p.foe_species`)
+      return rows
+    } finally {
+      await c.query('rollback')
+    }
+  })
+
+  it('ne donne à l’ordinateur que des Pokémon de la Gen 1 avant la date', async () => {
+    const tirages = await especesOrdinateur('2999-01-01')
+    expect(tirages).toHaveLength(500)
+    expect(tirages.filter((t) => t.foe_species > 151)).toEqual([])
+    expect(new Set(tirages.map((t) => t.foe_tier))).toEqual(new Set(['c', 'u', 'r']))
+    for (const t of tirages) expect(t.foe_tier).toBe(t.tier)
+  })
+
+  it('donne les deux générations à l’ordinateur une fois la date atteinte', async () => {
+    const tirages = await especesOrdinateur('2000-01-01')
+    expect(tirages).toHaveLength(500)
+    expect(new Set(tirages.map((t) => t.foe_species > 151))).toEqual(new Set([true, false]))
+  })
+
+  it('garde la date du 1er février pour l’ordinateur si la ligne a disparu', async () => {
+    const tirages = await especesOrdinateur(null)
+    const { rows } = await withDb((c) =>
+      c.query("select now() >= timestamptz '2027-02-01 00:00:00 Europe/Paris' as ouverte"))
+    expect(tirages.some((t) => t.foe_species > 151)).toBe(rows[0].ouverte)
+  })
 })
