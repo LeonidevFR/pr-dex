@@ -427,6 +427,10 @@ CREATE OR REPLACE FUNCTION "public"."arena_computer_pick"("seed" "text", "level_
     -- graine ne rendrait pas toujours la même espèce.
     select t.tier, array_agg(s.species order by s.species) as ids
     from t join public.species_stats s on s.tier = t.tier
+    -- La Gen 1 s'arrête à 151, comme dans `dex_sale_price`.
+    where s.species <= 151
+       or now() >= coalesce((select opens_at from public.gen2_opening),
+                            timestamptz '2027-02-01 00:00:00 Europe/Paris')
     group by t.tier
   )
   select pool.ids[(public.fnv1a(arena_computer_pick.seed || ':ia-espece')
@@ -1407,6 +1411,32 @@ $$;
 
 
 ALTER FUNCTION "public"."handle_removed_identity"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."hook_before_user_created"("event" "jsonb") RETURNS "jsonb"
+    LANGUAGE "plpgsql" STABLE
+    SET "search_path" TO ''
+    AS $$
+declare
+  u jsonb := event -> 'user';
+  claim text := 'https://slack.com/team_id';
+begin
+  if u -> 'app_metadata' ->> 'provider' = 'slack_oidc'
+    and 'T04HSC3TM' in (
+      u -> 'user_metadata' -> 'custom_claims' ->> claim,
+      u -> 'identities' -> 0 -> 'identity_data' -> 'custom_claims' ->> claim
+    ) then
+    return '{}'::jsonb;
+  end if;
+  return jsonb_build_object('error', jsonb_build_object(
+    'http_code', 403,
+    'message', 'PR·DEX est réservé à l''équipe Guest Suite : un premier accès passe par son Slack.'
+  ));
+end;
+$$;
+
+
+ALTER FUNCTION "public"."hook_before_user_created"("event" "jsonb") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."leaderboard_players"() RETURNS TABLE("login" "text", "avatar_url" "text", "is_me" boolean, "catches" "jsonb", "evolutions" "jsonb", "achievements" integer)
@@ -2464,21 +2494,27 @@ GRANT ALL ON FUNCTION "public"."fnv1a"("input" "text") TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."handle_new_identity"() TO "anon";
+REVOKE ALL ON FUNCTION "public"."handle_new_identity"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."handle_new_identity"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."handle_new_identity"() TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."handle_new_user"() TO "anon";
+REVOKE ALL ON FUNCTION "public"."handle_new_user"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."handle_new_user"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."handle_new_user"() TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."handle_removed_identity"() TO "anon";
+REVOKE ALL ON FUNCTION "public"."handle_removed_identity"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."handle_removed_identity"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."handle_removed_identity"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."hook_before_user_created"("event" "jsonb") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."hook_before_user_created"("event" "jsonb") TO "service_role";
+GRANT ALL ON FUNCTION "public"."hook_before_user_created"("event" "jsonb") TO "supabase_auth_admin";
 
 
 
@@ -2511,7 +2547,6 @@ GRANT SELECT ON TABLE "public"."arena_exemplars" TO "authenticated";
 
 
 
-GRANT ALL ON TABLE "public"."identities" TO "anon";
 GRANT ALL ON TABLE "public"."identities" TO "authenticated";
 GRANT ALL ON TABLE "public"."identities" TO "service_role";
 
@@ -2555,7 +2590,6 @@ GRANT SELECT ON TABLE "public"."arena_players" TO "authenticated";
 
 
 
-GRANT ALL ON TABLE "public"."catches" TO "anon";
 GRANT ALL ON TABLE "public"."catches" TO "authenticated";
 GRANT ALL ON TABLE "public"."catches" TO "service_role";
 
@@ -2571,15 +2605,29 @@ GRANT SELECT ON TABLE "public"."evolutions" TO "authenticated";
 
 
 
-GRANT ALL ON TABLE "public"."profiles" TO "anon";
 GRANT ALL ON TABLE "public"."profiles" TO "authenticated";
 GRANT ALL ON TABLE "public"."profiles" TO "service_role";
 
 
 
-GRANT ALL ON TABLE "public"."state" TO "anon";
 GRANT ALL ON TABLE "public"."state" TO "authenticated";
 GRANT ALL ON TABLE "public"."state" TO "service_role";
+
+
+
+GRANT UPDATE("claimed") ON TABLE "public"."state" TO "authenticated";
+
+
+
+GRANT UPDATE("version") ON TABLE "public"."state" TO "authenticated";
+
+
+
+GRANT UPDATE("seen_duels") ON TABLE "public"."state" TO "authenticated";
+
+
+
+GRANT UPDATE("seen_seasons") ON TABLE "public"."state" TO "authenticated";
 
 
 
@@ -2608,7 +2656,6 @@ GRANT SELECT ON TABLE "public"."arena_wallet" TO "authenticated";
 
 
 
-GRANT ALL ON SEQUENCE "public"."catches_id_seq" TO "anon";
 GRANT ALL ON SEQUENCE "public"."catches_id_seq" TO "authenticated";
 GRANT ALL ON SEQUENCE "public"."catches_id_seq" TO "service_role";
 
@@ -2641,7 +2688,6 @@ GRANT UPDATE("opened_at") ON TABLE "public"."team_cards" TO "authenticated";
 
 
 
-GRANT ALL ON SEQUENCE "public"."team_cards_id_seq" TO "anon";
 GRANT ALL ON SEQUENCE "public"."team_cards_id_seq" TO "authenticated";
 GRANT ALL ON SEQUENCE "public"."team_cards_id_seq" TO "service_role";
 
@@ -2653,8 +2699,6 @@ GRANT SELECT ON TABLE "public"."team_members" TO "authenticated";
 
 
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "postgres";
-ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "anon";
-ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "authenticated";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "service_role";
 
 
@@ -2663,8 +2707,6 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQ
 
 
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "postgres";
-ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "anon";
-ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "authenticated";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "service_role";
 
 
@@ -2673,8 +2715,6 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUN
 
 
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "postgres";
-ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "anon";
-ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "authenticated";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "service_role";
 
 
