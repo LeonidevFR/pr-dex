@@ -130,7 +130,7 @@ const tierOf = (id) => DEX[id].tier
     <button
       v-if="team" class="filter-chip" :class="{ active: gen === 'team' }" @click="emit('set-gen', 'team')"
     >Équipe · Noël · {{ team.discovered }}/{{ team.total }}</button>
-    <span v-if="gen === 2" class="muted" style="font-size:11.5px">
+    <span v-if="gen === 2" class="muted" style="font-size:12px">
       Depuis le 1er février 2027, tes PR la tirent aussi, et elle s’achète en boutique.
     </span>
   </div>

@@ -149,9 +149,9 @@ describe('ArenaPanel', () => {
     expect(w.text()).toContain('Dracaufeu est sur la table')
   })
 
-  it('mène à l’onglet Saison de Scores par un lien', async () => {
+  it('mène à l’onglet Saison de Classements par un lien', async () => {
     const w = monter()
-    const lien = w.findAll('a').find((a) => a.text() === 'Scores')
+    const lien = w.findAll('a').find((a) => a.text() === 'Classements')
     expect(lien.attributes('href')).toMatch(/classements\/saison$/)
     await lien.trigger('click')
     expect(w.emitted('navigate')).toEqual([['classements', 'saison']])
@@ -289,14 +289,15 @@ describe('arrivée depuis la fiche d’une espèce', () => {
 describe('la saison n’est plus dans l’arène', () => {
   it('ne double plus le classement', async () => {
     const w = await monter()
-    expect(w.text()).not.toContain('Classement')
+    // Le mot y figure, dans le lien qui renvoie à la page : c'est le tableau qui n'y est plus.
+    expect(w.find('.podium, .podium-suite, .board-table').exists()).toBe(false)
     expect(w.findAll('.arena-badge')).toHaveLength(0)
   })
 
   // On y renvoie plutôt que de la résumer : sans ce renvoi, un joueur qui cherche son rang
   // depuis l'arène ne saurait pas où aller.
   it('renvoie vers l’écran qui la porte', async () => {
-    expect((await monter()).text()).toContain('page Scores')
+    expect((await monter()).text()).toContain('page Classements')
   })
 })
 

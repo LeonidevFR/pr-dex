@@ -28,17 +28,19 @@ import { DEX } from '../../shared/species.js'
  * l'autre — qui dédoublait les écrans : deux classements des mêmes personnes, deux pages « ce
  * que j'ai ». Regroupés par fonction, ils tiennent en cinq sans second niveau.
  */
-export const ROUTES = ['collection', 'duels', 'shop', 'classements', 'succes', 'moi', 'profile']
+export const ROUTES = ['collection', 'duels', 'shop', 'classements', 'moi', 'profile']
 
 /** Ces lieux désignent quelque chose de précis : une espèce, une personne, un onglet. */
-const AVEC_PARAM = { collection: 'species', profile: 'login', shop: 'onglet', classements: 'onglet' }
+const AVEC_PARAM = { collection: 'species', profile: 'login', shop: 'onglet', classements: 'onglet', moi: 'onglet' }
 
 /** Les onglets de la boutique autres que celui par défaut (« Acheter », sans paramètre). */
 export const SHOP_TABS = ['revente']
 
 /** Idem pour les classements : la collection s'ouvre par défaut, la saison porte son nom. */
 export const BOARD_TABS = ['saison']
-const ONGLETS = { shop: SHOP_TABS, classements: BOARD_TABS }
+/** Les succès avaient leur ligne dans le rail ; ils sont un onglet de « Ma fiche ». */
+export const ME_TABS = ['succes']
+const ONGLETS = { shop: SHOP_TABS, classements: BOARD_TABS, moi: ME_TABS }
 
 const DEFAUT = { name: 'collection', param: null }
 
@@ -51,6 +53,8 @@ function nu(chemin, base) {
 
 export function parseRoute(chemin, base = import.meta.env.BASE_URL) {
   const [lieu, brut] = nu(chemin, base).split('/')
+  // L'ancienne adresse des succès traîne dans des favoris et des liens partagés.
+  if (lieu === 'succes') return { name: 'moi', param: 'succes' }
   if (!lieu || !ROUTES.includes(lieu)) return { ...DEFAUT }
 
   const attendu = AVEC_PARAM[lieu]
