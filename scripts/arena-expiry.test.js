@@ -65,6 +65,37 @@ describe.skipIf(!disponible)('péremption des défis', () => {
     expect(d.opponent_key).toMatch(/^ordinateur:/)
   })
 
+  // Un Pokémon obtenu par évolution n'a pas de ligne dans `catches` : son défi se refermait sans
+  // combat, et le crédit était perdu.
+  it('fait combattre un Pokémon évolué, au lieu de refermer son défi', async () => {
+    const d = await withDb(async (c) => {
+      await c.query('begin')
+      try {
+        const evo = await c.query(`
+          insert into public.evolutions (user_id, from_species, to_species, from_key, day)
+          values ($1, 5, 6, $2, '2026-12-28') returning id
+        `, [CHALLENGER, CLE])
+        const cle = `evo:${evo.rows[0].id}`
+        await c.query(
+          'insert into public.arena_exemplars (user_id, entry_key, level) values ($1, $2, 4)',
+          [CHALLENGER, cle])
+        const { rows } = await c.query(`
+          insert into public.arena_duels (challenger_id, challenger_key, status, created_at)
+          values ($1, $2, 'open', now() - interval '25 hours') returning id
+        `, [CHALLENGER, cle])
+        await c.query('select public.arena_resolve_expired()')
+        return (await c.query('select * from public.arena_duels where id = $1', [rows[0].id])).rows[0]
+      } finally {
+        await c.query('rollback')
+      }
+    })
+    expect(d.status).toBe('computer')
+    expect(d.opponent_key).toMatch(/^ordinateur:/)
+    expect(d.challenger_species).toBe(6)
+    expect(d.challenger_level).toBe(4)
+    expect(Number(d.challenger_power)).toBeGreaterThan(0)
+  })
+
   // Le duel doit rester vérifiable : un joueur qui retrouve un défi résolu en son absence a le
   // droit de savoir sur quoi il s'est joué, pas seulement qu'il a perdu.
   it('conserve les puissances, la probabilité et le tirage', async () => {

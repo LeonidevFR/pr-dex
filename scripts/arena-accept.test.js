@@ -296,6 +296,31 @@ describe.skipIf(!disponible)('relever un défi', () => {
     expect(perdant.exemplaire.wins).toBe(0)
   })
 
+  // Un Pokémon obtenu par évolution n'a pas de ligne dans `catches` : le défi se postait, puis
+  // refusait tous ceux qui le relevaient, quel que soit le Pokémon posé en face.
+  it('résout un défi posté avec un Pokémon évolué', async () => {
+    const { etat, cle } = await enTransaction(async (c) => {
+      const { rows } = await c.query(`
+        insert into public.evolutions (user_id, from_species, to_species, from_key, day)
+        values ($1, $2, $3, 'github:accept-defieur-commun', '2026-12-28') returning id
+      `, [DEFIEUR, COMMUN, RARE])
+      const kd = `evo:${rows[0].id}`
+      const kp = 'github:accept-preneur-rare'
+      await devenir(c, DEFIEUR)
+      const id = await engager(c, kd)
+      await devenir(c, PRENEUR)
+      await relever(c, id, kp)
+      await redevenirProprietaire(c)
+      return { etat: await lireEtat(c, id, kd, kp), cle: kd }
+    })
+    expect(etat.duel.status).toBe('resolved')
+    expect(etat.duel.challenger_key).toBe(cle)
+    expect(etat.duel.challenger_species).toBe(RARE)
+    expect(etat.duel.stake_tier).toBe('r')
+    const perdant = etat.duel.winner_id === DEFIEUR ? etat.preneur : etat.defieur
+    expect(perdant.exemplaire.destroyed_at).not.toBeNull()
+  })
+
   it('refuse de relever son propre défi', async () => {
     const message = await enTransaction(async (c) => {
       await devenir(c, DEFIEUR)

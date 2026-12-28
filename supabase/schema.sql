@@ -165,10 +165,9 @@ begin
   -- Le palier des deux camps. Celui du challenger se relit de son espèce, elle-même relue de
   -- sa capture : la mise n'est jamais recopiée dans le duel autrement que comme `stake_tier`,
   -- qui portera l'ENJEU et non l'engagement.
-  select c.species into v_foe_species
-  from public.catches c
-  where c.user_id = v_duel.challenger_id
-    and c.source || ':' || c.external_id = v_duel.challenger_key;
+  -- `dex_species_of` et non `catches` seul : un exemplaire obtenu par évolution (`evo:<id>`)
+  -- n'a pas de ligne de capture, et le défi qui le portait était déclaré introuvable.
+  v_foe_species := public.dex_species_of(v_duel.challenger_id, v_duel.challenger_key);
 
   if v_foe_species is null then
     raise exception 'arene : le défi porte un exemplaire introuvable (%)', v_duel.challenger_key;
@@ -810,14 +809,14 @@ begin
     where status = 'open' and created_at < now() - older_than
     for update skip locked
   loop
-    select c.species, coalesce(e.level, 1), s.tier
+    -- `dex_species_of` et non `catches` seul : un exemplaire obtenu par évolution (`evo:<id>`)
+    -- n'a pas de ligne de capture, et son défi se refermait sans combat.
+    select s.species, coalesce(e.level, 1), s.tier
       into v_species, v_level, v_tier
-    from public.catches c
-    join public.species_stats s on s.species = c.species
+    from public.species_stats s
     left join public.arena_exemplars e
       on e.user_id = v_duel.challenger_id and e.entry_key = v_duel.challenger_key
-    where c.user_id = v_duel.challenger_id
-      and c.source || ':' || c.external_id = v_duel.challenger_key;
+    where s.species = public.dex_species_of(v_duel.challenger_id, v_duel.challenger_key);
 
     -- Un exemplaire introuvable ne doit pas bloquer le travail planifié pour tous les autres :
     -- le défi est refermé sans gain, et l'exemplaire libéré.
